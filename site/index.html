@@ -167,7 +167,23 @@
      this, autofill paints its pale yellow over the checkout fields. */
   color-scheme: dark;
   --black: #000000;
-  --gold: #f8d99b;
+  /* The gold, as channels, because six rules need it at an opacity and
+     used to carry their own copy of rgb(248, 217, 155). The copies did not
+     follow the token, so making the gold richer left the selection
+     highlight, the outlined button and two box borders on the old pale
+     value. One source now, read both ways.
+     Richer than it was: hsl(40, 87%, 79%) read as pale champagne against
+     the black, and the headline's "Not Stopping There" is the one place
+     the colour has to carry the page on its own. This is hsl(39, 96%, 74%)
+     — the saturation most of the way up, the brightness barely down.
+     Measured against the brightest pixel the cell field renders behind the
+     hero copy, rgb(36, 65, 57): 7.65:1, where large text needs 3:1. The
+     dark ink on a gold button face reads 12.60:1. Nothing here is close to
+     a limit; the gold had 8:1 of headroom and spends half a stop of it. */
+  --gold-rgb: 252, 208, 125;
+  --gold: rgb(var(--gold-rgb));
+  /* The hover step below it, left where it was: it still reads as a clear
+     move downwards from the richer face. */
   --gold-dim: #c9ae7c;
   /* Ink on gold surfaces. Not --black: a hair of the gold's warmth is
      mixed in so the button face reads as one material. */
@@ -254,7 +270,7 @@ h1, h2, h3, h4 {
 
 a { color: inherit; }
 button, input, textarea, select { font-family: inherit; }
-::selection { background: rgba(248, 217, 155, 0.28); color: var(--gold); }
+::selection { background: rgba(var(--gold-rgb), 0.28); color: var(--gold); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
 
 .rail { max-width: var(--rail); margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); }
@@ -390,10 +406,10 @@ button, input, textarea, select { font-family: inherit; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn:disabled:hover, .btn:disabled:active { transform: none; }
 .btn--primary { background: var(--gold); color: var(--on-gold); }
-.btn--outline { border-color: rgba(248, 217, 155, 0.4); color: var(--gold); background: transparent; }
+.btn--outline { border-color: rgba(var(--gold-rgb), 0.4); color: var(--gold); background: transparent; }
 @media (hover: hover) and (pointer: fine) {
   .btn--primary:hover { background: var(--gold-dim); }
-  .btn--outline:hover { border-color: var(--gold); background: rgba(248, 217, 155, 0.06); }
+  .btn--outline:hover { border-color: var(--gold); background: rgba(var(--gold-rgb), 0.06); }
 }
 
 .option {
@@ -409,7 +425,7 @@ button, input, textarea, select { font-family: inherit; }
 .option:active { transform: scale(0.97); }
 .option[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 @media (hover: hover) and (pointer: fine) {
-  .option:not([aria-pressed="true"]):hover { border-color: rgba(248, 217, 155, 0.5); }
+  .option:not([aria-pressed="true"]):hover { border-color: rgba(var(--gold-rgb), 0.5); }
 }
 
 /* 16px is a floor, not a taste.
@@ -842,7 +858,7 @@ html:not(.js) .page:target { display: block; }
 .recap .row { display: flex; justify-content: space-between; gap: 16px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .recap .row.total { color: var(--ink); font-weight: 600; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; }
 .pay-alt { color: var(--ink-dim); font-size: 0.9rem; margin-top: 20px; }
-.done-box { margin-top: 28px; border: 1px solid rgba(248, 217, 155, 0.3); border-radius: 18px; padding: 26px 28px; }
+.done-box { margin-top: 28px; border: 1px solid rgba(var(--gold-rgb), 0.3); border-radius: 18px; padding: 26px 28px; }
 .done-box .no { color: var(--gold); font-weight: 600; font-size: 1.05rem; margin: 0; font-variant-numeric: tabular-nums; }
 .done-box p { color: var(--ink-dim); margin: 10px 0 0; }
 
@@ -865,7 +881,7 @@ html:not(.js) .page:target { display: block; }
 
 .member {
   display: flex; align-items: center; gap: 22px; margin-top: 36px; flex-wrap: wrap;
-  border: 1px solid rgba(248, 217, 155, 0.35); border-radius: 20px; padding: 26px 30px;
+  border: 1px solid rgba(var(--gold-rgb), 0.35); border-radius: 20px; padding: 26px 30px;
   background: linear-gradient(150deg, rgba(30, 57, 50, 0.45), rgba(0, 0, 0, 0.2));
 }
 .member__z { height: 44px; width: auto; display: block; }
