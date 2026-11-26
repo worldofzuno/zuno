@@ -79,4 +79,22 @@ test.describe('on a telephone', () => {
         .toBeGreaterThanOrEqual(44);
     }
   });
+
+  /* Tapping a field whose text is under 16px makes iOS Safari zoom the whole
+     page, and the customer has to pinch back out before they can type. No
+     viewport setting prevents it — Safari ignores user-scalable=no — so the
+     only guard is the size itself. At 0.9rem every field in the shop did it. */
+  test('tapping a field does not make the phone zoom in', async ({ page }) => {
+    await page.goto('/');
+    const small = await page.evaluate(() => {
+      const out = [];
+      for (const el of document.querySelectorAll('input, select, textarea')) {
+        if (el.type === 'hidden' || el.closest('.honeypot')) continue;
+        const px = parseFloat(getComputedStyle(el).fontSize);
+        if (px < 16) out.push(`${el.id || el.name || el.tagName} at ${px}px`);
+      }
+      return out;
+    });
+    expect(small, `these would zoom the page on tap: ${small.join(', ')}`).toEqual([]);
+  });
 });

@@ -412,10 +412,19 @@ button, input, textarea, select { font-family: inherit; }
   .option:not([aria-pressed="true"]):hover { border-color: rgba(248, 217, 155, 0.5); }
 }
 
+/* 16px is a floor, not a taste.
+   Below it, iOS Safari zooms the whole page in the moment a field takes
+   focus — tap the voucher code and the layout jumps, and you pinch your way
+   back out before you can type. 0.9rem was 14.4px, so every field in the
+   shop did it: the code, the gift card, the email, the password, the
+   contact form. There is no viewport setting that stops it; Safari has
+   ignored user-scalable=no since iOS 10. The field's own size is the switch.
+   max() rather than a flat 16px, so somebody who has set a larger default
+   text size still gets it. */
 .field {
   width: 100%; min-height: 48px; border-radius: 999px;
   border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.2);
-  color: var(--ink); padding: 0 22px; font-size: 0.9rem; outline: none;
+  color: var(--ink); padding: 0 22px; font-size: max(16px, 1rem); outline: none;
   transition: border-color var(--control) var(--ease-premium);
 }
 .field:focus { border-color: var(--gold); }
