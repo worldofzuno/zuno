@@ -528,3 +528,30 @@ test('an order paid entirely by gift card is in the list and can be sent', async
   const r = await mod.markShipped(free.id, { carrier: 'Die Post', tracking: '99.00.1', client: fakeStripe(free) });
   assert.equal(r.ok, true, 'and a parcel can go out against it');
 });
+
+/* The customer paths refuse a card from the other mode. The back office
+   must not — voiding those cards before the live key goes in is exactly
+   what the shop owner has to be able to do, and they cannot void what
+   they cannot see. */
+test('the back office can still find and void a card from the other mode', async () => {
+  useMemoryStore();
+  const card = await gc.issue({ amount: 2500, issuedFor: 'cs_test_old', livemode: false });
+
+  const was = process.env.STRIPE_SECRET_KEY;
+  process.env.STRIPE_SECRET_KEY = 'sk_live_pretend_this_is_the_real_one';
+  try {
+    assert.equal(gc.usableHere(card), false, 'a customer could not spend it');
+
+    const found = await gc.load(card.code);
+    assert.ok(found, 'but it is still there to be looked at');
+    assert.equal(mod.cardView(found).balance, 2500);
+
+    await gc.setVoided(card.code, true, 'left over from testing');
+    const after = await gc.load(card.code);
+    assert.equal(after.voided, true);
+    assert.equal(gc.available(after), 0);
+  } finally {
+    if (was === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = was;
+  }
+});

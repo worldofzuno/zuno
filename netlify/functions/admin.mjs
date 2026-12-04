@@ -458,7 +458,7 @@ async function act(action, body) {
     const card = await gift.issue({
       amount,
       issuedFor: 'admin:' + note,
-      livemode: process.env.STRIPE_SECRET_KEY ? process.env.STRIPE_SECRET_KEY.startsWith('sk_live_') : false,
+      livemode: gift.liveNow(),
       buyer: null,
     });
     console.log(`[gift:issued-by-hand] ${card.code} ${rappen(amount)} — ${note}`);

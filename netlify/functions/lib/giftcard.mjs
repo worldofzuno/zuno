@@ -82,6 +82,33 @@ export function newCode() {
 
 export const keyFor = (code) => `gift/${normalise(code)}`;
 
+/* ------------------------------------------------------- which world --- */
+
+/**
+ * Whether this shop is spending real money right now.
+ *
+ * One expression, because three places asked the same question and a
+ * fourth was about to.
+ */
+export const liveNow = () =>
+  String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_live_');
+
+/**
+ * Whether a card belongs to the mode the shop is running in.
+ *
+ * This store knows nothing about Stripe's test and live modes — the same
+ * Netlify Blobs answers under either key. So every card minted while
+ * testing stays in it, and on the day the live key goes in they would buy
+ * real coffee: forty-odd francs of them existed on the day this was
+ * written. The card has recorded its mode since it was first issued;
+ * nothing read it back.
+ *
+ * A card with no mode on it is treated as a test card, which is what it
+ * will have been.
+ */
+export const usableHere = (card) =>
+  Boolean(card) && (card.livemode === true) === liveNow();
+
 /* ------------------------------------------------------------ the card --- */
 
 const sum = (rows) => Object.values(rows || {}).reduce((t, r) => t + (r.amount || 0), 0);
