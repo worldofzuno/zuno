@@ -944,3 +944,71 @@ test('a part refund does not block the refund that completes it', async () => {
     refundEvent({ amount_refunded: 2190 }), refundStub(session)));
   assert.equal(after, 'duplicate');
 });
+
+/* -------------------------------------------- the receipt has to add up ---
+
+   From a real order confirmation: the item stood at CHF 0.00, and under
+   it "Discount -CHF 11.00" and "Gift card ZG-… -CHF 11.00". The same
+   eleven francs twice, under an item that already showed the reduced
+   price. A customer reading it gets 0.00 - 11.00 - 11.00 and a total of
+   0.00. The gift card IS the discount — it is applied as a coupon — so it
+   must be named once, and the line above it must show what the coffee
+   costs before anything came off. */
+
+test('an order paid partly by gift card reads as a sum that works out', () => {
+  const order = mod.orderFrom({
+    id: 'cs_test_RECEIPT1', livemode: false, payment_status: 'paid', currency: 'chf',
+    amount_subtotal: 2990, amount_total: 1690,
+    total_details: { amount_discount: 2000, amount_shipping: 700, amount_tax: 0 },
+    customer_details: { email: 'kundin@example.ch' },
+    metadata: { lines: '[["castano-500g",1,"Whole Beans"]]' },
+    line_items: {
+      data: [{
+        description: 'ZUNO Castano — 500 g', quantity: 1,
+        amount_subtotal: 2990, amount_discount: 2000, amount_total: 990,
+        price: { product: { name: 'ZUNO Castano — 500 g', metadata: { sku: 'castano-500g' } } },
+      }],
+    },
+  });
+  order.giftSpent = { code: 'ZG-TEST-TEST-TEST', amount: 2000, outcome: 'settled' };
+
+  const text = mod.orderMailText(order);
+
+  /* The bag at what it costs, not at what was left to pay for it. */
+  assert.match(text, /1 x ZUNO Castano — 500 g.*CHF 29\.90/);
+  /* Named once. */
+  assert.equal((text.match(/-CHF 20\.00/g) || []).length, 1, 'the twenty francs appear once');
+  assert.equal(/^\s*Discount/m.test(text), false, 'and not a second time as "Discount"');
+  assert.match(text, /Gift card ZG-TEST-TEST-TEST/);
+  assert.match(text, /Shipping\s+CHF 7\.00/);
+  assert.match(text, /Total\s+CHF 16\.90/);
+
+  /* 29.90 - 20.00 + 7.00 = 16.90 */
+  const n = (re) => Number((text.match(re) || [])[1]);
+  const item = n(/500 g.*?CHF (\d+\.\d\d)/);
+  const gift = n(/Gift card .*?-CHF (\d+\.\d\d)/);
+  const post = n(/Shipping\s+CHF (\d+\.\d\d)/);
+  const total = n(/Total\s+CHF (\d+\.\d\d)/);
+  assert.equal(item - gift + post, total, `${item} - ${gift} + ${post} should be ${total}`);
+});
+
+/* A promotion code with no gift card keeps its own line. */
+test('a discount on its own is still shown', () => {
+  const order = mod.orderFrom({
+    id: 'cs_test_RECEIPT2', livemode: false, payment_status: 'paid', currency: 'chf',
+    amount_subtotal: 2990, amount_total: 3241,
+    total_details: { amount_discount: 449, amount_shipping: 700, amount_tax: 0 },
+    customer_details: { email: 'kundin@example.ch' },
+    metadata: { lines: '[["castano-500g",1,"Whole Beans"]]' },
+    line_items: {
+      data: [{
+        description: 'ZUNO Castano — 500 g', quantity: 1,
+        amount_subtotal: 2990, amount_discount: 449, amount_total: 2541,
+        price: { product: { name: 'ZUNO Castano — 500 g', metadata: { sku: 'castano-500g' } } },
+      }],
+    },
+  });
+  const text = mod.orderMailText(order);
+  assert.match(text, /Discount\s+-CHF 4\.49/);
+  assert.match(text, /500 g.*CHF 29\.90/);
+});
