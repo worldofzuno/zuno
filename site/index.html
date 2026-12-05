@@ -927,23 +927,23 @@ html:not(.js) .page:target { display: block; }
    Everything in here is for narrow viewports only; the desktop rules above
    are untouched. */
 @media (max-width: 768px) {
-  /* The whole of The First Chapter comes first — eyebrow, heading and the
-     paragraph under it — then the bag shares a row with its two facts,
-     then the buying controls. The copy introduces the bag, so it reads
-     ahead of it rather than after. */
-  .product { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); column-gap: 18px; }
-  .product__eyebrow { grid-column: 1 / -1; grid-row: 1; margin-bottom: 14px; }
-  .product__copy    { grid-column: 1 / -1; grid-row: 2; margin-bottom: 30px; }
-  .product__shot    { grid-column: 1; grid-row: 3; align-self: center; }
-  .product .facts   { grid-column: 2; grid-row: 3; align-self: center; }
-  .product .buy     { grid-column: 1 / -1; grid-row: 4; }
+  /* One column, in reading order: the eyebrow and the copy introduce the
+     bag, then the bag at the full width of the screen, then its two facts,
+     then the buying controls. The bag shared a row with the facts for a
+     while, which bought a little scroll at the cost of the one picture the
+     section is built around. */
+  .product { grid-template-columns: 1fr; column-gap: 0; }
+  .product__eyebrow { grid-column: 1; grid-row: 1; margin-bottom: 14px; }
+  .product__copy    { grid-column: 1; grid-row: 2; margin-bottom: 26px; }
+  .product__shot    { grid-column: 1; grid-row: 3; }
+  .product .facts   { grid-column: 1; grid-row: 4; }
+  .product .buy     { grid-column: 1; grid-row: 5; }
 
   .shot { max-width: 100%; margin-inline: auto; }
 
-  /* Beside the bag there is no room for two columns, so the two facts
-     stack. The rule above them goes with the row: it separated them from
-     the copy, and the copy is no longer above. */
-  .facts { grid-template-columns: 1fr; gap: 18px; margin: 0; padding-top: 0; border-top: 0; }
+  /* Full width again, so the two facts go back side by side with the rule
+     above them that separates them from the bag. */
+  .facts { grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 0; padding-top: 24px; border-top: 1px solid var(--line); }
   .facts dd { font-size: 0.82rem; }
 
   /* Closer dots. The painted core stays 8px; the button narrows from 44 to
