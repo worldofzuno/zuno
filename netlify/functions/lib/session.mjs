@@ -4,7 +4,7 @@
  * Stripe has two answers for money that has arrived, and the second one is
  * easy to miss:
  *
- *   paid                  somebody's card, TWINT or PayPal was charged
+ *   paid                  somebody's card or TWINT was charged
  *   no_payment_required   the total came to nothing, so there was nothing
  *                         to charge — a gift card covering the whole order
  *

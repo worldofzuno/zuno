@@ -84,10 +84,13 @@ issued from what Stripe says was **paid**.
 `shipping_rate_data`, so there is no live object to create and no second
 place for the CHF 7.00 and the CHF 45 threshold to drift.
 
-**The payment methods.** Card, TWINT, PayPal and Link are a payment-method
+**The payment methods.** Card, Apple Pay, Link and TWINT are a payment-method
 configuration on the account, not something the code asks for. Live mode has
-its own: check in the Dashboard that the four are on before the first real
-customer, or they will see fewer ways to pay than the sandbox showed.
+its own, and it did not match: TWINT and PayPal were both off there while the
+sandbox offered them, which would have cost every Swiss customer the way they
+usually pay. TWINT is on now and PayPal is deliberately not offered — the
+Terms list the four above and nothing else. Check the Dashboard again before
+the first real customer, and keep that list and the Terms in step.
 
 ## The webhook
 
