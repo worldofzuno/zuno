@@ -82,7 +82,12 @@ export function orderFrom(session) {
       name: li.description || li.price?.product?.name || 'unknown',
       qty: li.quantity,
       grind: sku ? grindFor(sku) : null,
-      amount: rappen(li.amount_total),
+      /* What the coffee costs, before anything came off it. amount_total
+         is the line after its share of the discount, and a receipt that
+         shows the reduced price AND the reduction underneath has counted
+         it twice: the first order confirmation to carry a gift card read
+         "CHF 0.00" for the bag and then took eleven francs off it. */
+      amount: rappen(li.amount_subtotal != null ? li.amount_subtotal : li.amount_total),
     };
   });
 
@@ -394,10 +399,27 @@ const row = (label, value, opts = {}) => `
             <td align="right" style="padding:${opts.tight ? '4px' : '7px'} 0;font-size:14px;color:${opts.strong ? P.ink : P.dim};${opts.strong ? 'font-weight:700;' : ''}white-space:nowrap;">${value}</td>
           </tr>`;
 
+/**
+ * What to put on the "Discount" line, once the gift card has had its own.
+ *
+ * A gift card is applied as a coupon, so Stripe counts it in
+ * amount_discount — and the mail then named the same francs twice, once
+ * as a discount and once as the card. A session takes at most one
+ * discount, so when a card paid there is nothing left for this line and
+ * it goes away entirely.
+ */
+export function discountShown(order) {
+  const all = Math.round(Number(order.discount) * 100) || 0;
+  const gift = (order.giftSpent && order.giftSpent.amount) || 0;
+  const rest = all - gift;
+  return rest > 0 ? (rest / 100).toFixed(2) : null;
+}
+
 export function orderMailHtml(order) {
   const ref = esc(order.session.slice(-8).toUpperCase());
   const cur = esc(order.currency);
   const ships = Boolean(order.address);
+  const cut = discountShown(order);
 
   const items = order.items.map((i) => `
           <tr>
@@ -423,7 +445,7 @@ export function orderMailHtml(order) {
         <p style="margin:0;font-size:14px;color:${P.dim};">Order ${ref}</p>`,
 
       `        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}
-${order.discount !== '0.00' ? row('Discount', `&minus;${cur} ${esc(order.discount)}`, { tight: true }) : ''}
+${cut ? row('Discount', `&minus;${cur} ${esc(cut)}`, { tight: true }) : ''}
 ${order.giftSpent ? row(`Gift card ${esc(order.giftSpent.code)}`, `&minus;${esc(francs(order.giftSpent.amount))}`, { tight: true }) : ''}
 ${row('Shipping', order.shipping === '0.00' ? 'Free' : `${cur} ${esc(order.shipping)}`, { tight: true })}
 ${row('Total', `${cur} ${esc(order.total)}`, { strong: true })}
@@ -469,7 +491,7 @@ export function orderMailText(order) {
     '',
     `Order ${order.session.slice(-8).toUpperCase()}`,
     ...lines,
-    order.discount !== '0.00' ? `  Discount   -${order.currency} ${order.discount}` : null,
+    discountShown(order) ? `  Discount   -${order.currency} ${discountShown(order)}` : null,
     order.giftSpent ? `  Gift card ${order.giftSpent.code}   -${francs(order.giftSpent.amount)}` : null,
     `  Shipping   ${order.shipping === '0.00' ? 'Free' : order.currency + ' ' + order.shipping}`,
     `  Total      ${order.currency} ${order.total}`,

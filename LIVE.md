@@ -39,9 +39,20 @@ Deleting the old coupon leaves its promotion code in place but inactive, so
 the history stays readable. Stripe then applies the 15% to the coffee lines
 only, and a mixed cart still works the way a customer would expect.
 
-Do the same in live mode. The last line is not optional: `applies_to` is
-the one field that cannot be added afterwards, so if it is missing the
-coupon has to be built again from the start.
+**Done in live mode on 2026-12-05**, where `zuno-15` had never existed, so
+it took two calls: the coupon `zuno-15-coffee` with `applies_to` set to the
+two coffee products, then the promotion code `ZUNO15` on it. Under this API
+version `promotion_codes` wants `promotion[type]=coupon` and
+`promotion[coupon]=…` rather than a bare `coupon=…`.
+
+The last line of the recipe cannot be carried out through the connector:
+this API version does not serialize `applies_to` on a coupon at all — the
+sandbox coupon, where the restriction is demonstrably in place, reads back
+without it too. So its absence proves nothing either way, and the one place
+that shows the truth is the Dashboard: **Product catalogue → Coupons → ZUNO
+15%**, which must name the two Castano products. `applies_to` cannot be
+added afterwards, so if it is missing the coupon has to be built again from
+the start.
 
 ## What has to exist in live mode
 
@@ -84,10 +95,68 @@ issued from what Stripe says was **paid**.
 `shipping_rate_data`, so there is no live object to create and no second
 place for the CHF 7.00 and the CHF 45 threshold to drift.
 
-**The payment methods.** Card, TWINT, PayPal and Link are a payment-method
+**The payment methods.** Card, Apple Pay and TWINT are a payment-method
 configuration on the account, not something the code asks for. Live mode has
-its own: check in the Dashboard that the four are on before the first real
-customer, or they will see fewer ways to pay than the sandbox showed.
+its own, and it did not match: TWINT and PayPal were both off there while the
+sandbox offered them, which would have cost every Swiss customer the way they
+usually pay. TWINT is on now; PayPal and Amazon Pay are deliberately off.
+
+**Link is still on, and has to be switched off by hand.** The Stripe
+connector exposes no write operation for a payment-method configuration, only
+`GET`, so this is the one item that cannot be done from here: **Dashboard →
+Settings → Payments → Payment methods**, turn Link off on configuration
+`pmc_1ULOPyCX36OCH36sXCm9itak`. The Terms now list the three above and
+nothing else, so until that switch the checkout offers one method more than
+the Terms admit. Check the Dashboard again before the first real customer,
+and keep that list and the Terms in step.
+
+## What is in live mode now
+
+Created, read back and confirmed on 2026-12-05 in `acct_1ULOPSCX36OCH36s`.
+
+| Object | Live id |
+| --- | --- |
+| Castano 200 g | `prod_VM6kkghrlO7v5l` |
+| Castano 500 g | `prod_VM6kCsI6RO31bJ` |
+| Gift card | `prod_VNGsiJYIan0sUZ` |
+| Coupon | `zuno-15-coffee`, 15% once, coffee only |
+| Promotion code | `promo_1UjPkDCX36OCH36s1zPY6FLt` = `ZUNO15` |
+| Webhook endpoint | `we_1UjPfoCX36OCH36s43OwSRqL` |
+
+The prices are in the variables table below.
+
+### Two things in there are rubbish and have to stay that way
+
+The products and prices above date from 2026-12-02. On 2026-12-05 a second,
+complete set was created on top of them in the belief that the account was
+empty — the listing had not been read first. They are duplicates of the same
+three products at the same prices, which in a Dashboard showing two of
+everything is a way to wire the shop to the wrong half of its own catalogue.
+They are archived, their prices deactivated, and their `sku` metadata
+cleared so nothing can match them by SKU; each carries a `note` pointing at
+the id to use instead:
+
+```
+prod_VkvSUUXfEM5Ecx  →  use prod_VM6kkghrlO7v5l
+prod_VkvSWeMJg90CL8  →  use prod_VM6kCsI6RO31bJ
+prod_VkvW0AjoztDZ06  →  use prod_VNGsiJYIan0sUZ
+```
+
+Two of their prices, `price_1UjPbqCX36OCH36slmwhfuiK` and
+`price_1UjPc0CX36OCH36sM1YmCT5X`, are still `active` because Stripe will not
+deactivate a price that is a product's `default_price`. The product being
+archived is what stops them being usable, and neither id appears in any
+variable.
+
+A stale promotion code `promo_1UjPgQCX36OCH36ssFFpmqyV`, also reading
+`ZUNO15`, points at the deleted first coupon. It cannot be deactivated from
+here — this API version has no POST for a promotion code — and two active
+codes spelling `ZUNO15` means Stripe picks one of them when a customer types
+it. **Deactivate it in the Dashboard before the first real customer**:
+Product catalogue → Coupons → the archived one → its promotion code → turn
+it off. Until then, treat `ZUNO15` as not yet working.
+
+Nothing in live mode has taken a payment, so none of this has touched money.
 
 ## The webhook
 
@@ -115,16 +184,28 @@ the next deploy.
 
 | | |
 | --- | --- |
-| `STRIPE_SECRET_KEY` | `sk_live_…` |
-| `STRIPE_PRICE_CASTANO_200G` | the live CHF 14.90 price |
-| `STRIPE_PRICE_CASTANO_500G` | the live CHF 29.90 price |
-| `STRIPE_PRICE_FNF_CASTANO_200G` | the live CHF 11.00 price |
-| `STRIPE_PRICE_FNF_CASTANO_500G` | the live CHF 20.00 price |
-| `STRIPE_PRICE_GIFT_25` | the live CHF 25 price |
-| `STRIPE_PRICE_GIFT_50` | the live CHF 50 price |
-| `STRIPE_PRICE_GIFT_100` | the live CHF 100 price |
-| `STRIPE_PRODUCT_GIFT` | the live gift card product |
-| `STRIPE_WEBHOOK_SECRET` | the live endpoint's `whsec_…` |
+| `STRIPE_SECRET_KEY` | `sk_live_…`, from the Dashboard |
+| `STRIPE_PRICE_CASTANO_200G` | `price_1UiCZ5CX36OCH36s4Xv8RpWG` |
+| `STRIPE_PRICE_CASTANO_500G` | `price_1UiCZ9CX36OCH36s8jjP6Oq5` |
+| `STRIPE_PRICE_FNF_CASTANO_200G` | `price_1UiCZ5CX36OCH36sbpoUXsW5` |
+| `STRIPE_PRICE_FNF_CASTANO_500G` | `price_1UiCZ9CX36OCH36sAD3dN0yl` |
+| `STRIPE_PRICE_GIFT_25` | `price_1UiCZ5CX36OCH36siFVbaUI9` |
+| `STRIPE_PRICE_GIFT_50` | `price_1UiCZ4CX36OCH36stNNFI2Nr` |
+| `STRIPE_PRICE_GIFT_100` | `price_1UiCZ4CX36OCH36syTkVRRXX` |
+| `STRIPE_PRODUCT_GIFT` | `prod_VNGsiJYIan0sUZ` — **already correct, leave it** |
+| `STRIPE_WEBHOOK_SECRET` | `we_1UjPfoCX36OCH36s43OwSRqL`'s secret, from the Dashboard |
+
+So it is nine variables to change, not ten. The live products were created
+with the sandbox product ids copied across, which Stripe permits for a
+product but not for a price, so `STRIPE_PRODUCT_GIFT` already holds the
+right value in both modes and the shop's mode marker keeps working either
+way. Confirm the value above rather than assuming it: a product id that
+resolves in both accounts is easy to misread as the wrong one.
+
+`STRIPE_PRICE_GIFT_25` is the odd one out: it is stored as four separate
+context values (dev, branch-deploy, deploy-preview, production) instead of
+one `all`, so it takes four edits, or one delete and one create scoped to
+`all` like its neighbours.
 
 `RESEND_WEBHOOK_SECRET` is Resend's, not Stripe's, and does not change
 when Stripe does.

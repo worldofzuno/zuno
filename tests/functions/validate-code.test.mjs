@@ -257,3 +257,45 @@ test('no reply carries the ledger behind a card', async () => {
     assert.ok(!blob.includes(leak), `a reply must not carry ${leak}`);
   }
 });
+
+/* ------------------------------------------ a card from the other mode ---
+
+   The gift card ledger lives in Netlify Blobs, which knows nothing about
+   Stripe's test and live modes — the same store answers under either key.
+   So every card minted while testing stays in it, and on the day the live
+   key goes in they would be spendable as real money. The card records
+   which mode it was born in; until now nothing read that back. */
+
+test('a card minted in test mode is not valid under a live key', async () => {
+  useMemoryStore();
+  const card = await gc.issue({ amount: 5000, issuedFor: 'cs_test_order', livemode: false });
+
+  const was = process.env.STRIPE_SECRET_KEY;
+  process.env.STRIPE_SECRET_KEY = 'sk_live_pretend_this_is_the_real_one';
+  try {
+    const r = await ask(card.code);
+    assert.equal(r.valid, false);
+    /* Answered exactly like a code that does not exist: a stranger holding
+       an old test code learns nothing from the difference. */
+    assert.equal(r.reason, 'unknown');
+  } finally {
+    if (was === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = was;
+  }
+});
+
+test('a card minted in live mode is not valid under a test key', async () => {
+  useMemoryStore();
+  const card = await gc.issue({ amount: 5000, issuedFor: 'cs_live_order', livemode: true });
+  const r = await ask(card.code);
+  assert.equal(r.valid, false);
+  assert.equal(r.reason, 'unknown');
+});
+
+test('a card from this mode still works', async () => {
+  useMemoryStore();
+  const card = await gc.issue({ amount: 5000, issuedFor: 'cs_test_order', livemode: false });
+  const r = await ask(card.code);
+  assert.equal(r.valid, true);
+  assert.equal(r.balance, 5000);
+});

@@ -305,8 +305,8 @@ Stripe's test cards, on the hosted page:
 | `4000 0025 0000 3155` | requires 3-D Secure authentication |
 | `4000 0000 0000 9995` | declined, insufficient funds |
 
-Any future expiry date and any CVC. TWINT and PayPal have their own sandbox
-flows on the hosted page.
+Any future expiry date and any CVC. TWINT has its own sandbox flow on the
+hosted page.
 
 ### Verifying the Family & Friends prices end to end
 
@@ -406,7 +406,7 @@ one thing a mail loads is the ZUNO wordmark, and the alt text is styled to
 stand in for it — see [MAIL.md](MAIL.md) for the look, the sending address
 and what keeps these out of the junk folder.
 
-There is deliberately no mail for a failed payment. Card, TWINT, PayPal and
-Link all settle at once, so `checkout.session.async_payment_failed` is
+There is deliberately no mail for a failed payment. Card, Apple Pay, Link
+and TWINT all settle at once, so `checkout.session.async_payment_failed` is
 unreachable today; it releases the gift card hold and the stock and writes
 to the log. Enable a delayed method and this becomes a real gap.

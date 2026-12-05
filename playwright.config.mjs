@@ -20,6 +20,20 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : [['list']],
+  /* Room, not leniency.
+     Four runs in a row each lost one test, a different one every time,
+     and every one of them passed on its own. The failure that explained
+     it said "Test timeout of 30000ms exceeded" — not a wrong answer, a
+     missing second. That test takes 10.6s alone and more than 30 inside
+     a full run: this machine is about three times slower under load,
+     because the page's background is drawn in software and scrypt is
+     deliberately expensive.
+     Nothing here weakens what a test checks. A walkthrough that is truly
+     stuck still fails, a minute later instead of thirty seconds; and a
+     suite that cries wolf once a run is worse than one that takes two
+     minutes, because a red that means nothing teaches you to ignore red. */
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   use: {
     baseURL: 'http://127.0.0.1:8820',
     trace: 'retain-on-failure',

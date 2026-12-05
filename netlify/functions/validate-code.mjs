@@ -53,7 +53,12 @@ export async function check(stripe, code) {
      broken gift card instead of being reported as an unknown voucher. */
   if (gift.looksLikeCode(code)) {
     const card = await gift.load(code);
-    if (!card) return { valid: false, kind: 'gift', reason: 'unknown', message: REFUSED.unknown };
+    /* A card from the other mode is answered exactly like one that was
+       never issued. Saying "that card is from test mode" would tell a
+       stranger holding an old code that it is real somewhere. */
+    if (!card || !gift.usableHere(card)) {
+      return { valid: false, kind: 'gift', reason: 'unknown', message: REFUSED.unknown };
+    }
     const balance = gift.available(card);
     if (balance <= 0) {
       return { valid: false, kind: 'gift', reason: 'empty', message: 'That gift card is empty.' };

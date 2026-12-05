@@ -167,7 +167,23 @@
      this, autofill paints its pale yellow over the checkout fields. */
   color-scheme: dark;
   --black: #000000;
-  --gold: #f8d99b;
+  /* The gold, as channels, because six rules need it at an opacity and
+     used to carry their own copy of rgb(248, 217, 155). The copies did not
+     follow the token, so making the gold richer left the selection
+     highlight, the outlined button and two box borders on the old pale
+     value. One source now, read both ways.
+     Richer than it was: hsl(40, 87%, 79%) read as pale champagne against
+     the black, and the headline's "Not Stopping There" is the one place
+     the colour has to carry the page on its own. This is hsl(39, 96%, 74%)
+     — the saturation most of the way up, the brightness barely down.
+     Measured against the brightest pixel the cell field renders behind the
+     hero copy, rgb(36, 65, 57): 7.65:1, where large text needs 3:1. The
+     dark ink on a gold button face reads 12.60:1. Nothing here is close to
+     a limit; the gold had 8:1 of headroom and spends half a stop of it. */
+  --gold-rgb: 252, 208, 125;
+  --gold: rgb(var(--gold-rgb));
+  /* The hover step below it, left where it was: it still reads as a clear
+     move downwards from the richer face. */
   --gold-dim: #c9ae7c;
   /* Ink on gold surfaces. Not --black: a hair of the gold's warmth is
      mixed in so the button face reads as one material. */
@@ -254,7 +270,7 @@ h1, h2, h3, h4 {
 
 a { color: inherit; }
 button, input, textarea, select { font-family: inherit; }
-::selection { background: rgba(248, 217, 155, 0.28); color: var(--gold); }
+::selection { background: rgba(var(--gold-rgb), 0.28); color: var(--gold); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
 
 .rail { max-width: var(--rail); margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); }
@@ -390,10 +406,10 @@ button, input, textarea, select { font-family: inherit; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn:disabled:hover, .btn:disabled:active { transform: none; }
 .btn--primary { background: var(--gold); color: var(--on-gold); }
-.btn--outline { border-color: rgba(248, 217, 155, 0.4); color: var(--gold); background: transparent; }
+.btn--outline { border-color: rgba(var(--gold-rgb), 0.4); color: var(--gold); background: transparent; }
 @media (hover: hover) and (pointer: fine) {
   .btn--primary:hover { background: var(--gold-dim); }
-  .btn--outline:hover { border-color: var(--gold); background: rgba(248, 217, 155, 0.06); }
+  .btn--outline:hover { border-color: var(--gold); background: rgba(var(--gold-rgb), 0.06); }
 }
 
 .option {
@@ -409,13 +425,22 @@ button, input, textarea, select { font-family: inherit; }
 .option:active { transform: scale(0.97); }
 .option[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 @media (hover: hover) and (pointer: fine) {
-  .option:not([aria-pressed="true"]):hover { border-color: rgba(248, 217, 155, 0.5); }
+  .option:not([aria-pressed="true"]):hover { border-color: rgba(var(--gold-rgb), 0.5); }
 }
 
+/* 16px is a floor, not a taste.
+   Below it, iOS Safari zooms the whole page in the moment a field takes
+   focus — tap the voucher code and the layout jumps, and you pinch your way
+   back out before you can type. 0.9rem was 14.4px, so every field in the
+   shop did it: the code, the gift card, the email, the password, the
+   contact form. There is no viewport setting that stops it; Safari has
+   ignored user-scalable=no since iOS 10. The field's own size is the switch.
+   max() rather than a flat 16px, so somebody who has set a larger default
+   text size still gets it. */
 .field {
   width: 100%; min-height: 48px; border-radius: 999px;
   border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.2);
-  color: var(--ink); padding: 0 22px; font-size: 0.9rem; outline: none;
+  color: var(--ink); padding: 0 22px; font-size: max(16px, 1rem); outline: none;
   transition: border-color var(--control) var(--ease-premium);
 }
 .field:focus { border-color: var(--gold); }
@@ -625,14 +650,14 @@ html:not(.js) #registerForm { display: none; }
 .belief h3 { font-size: clamp(1.15rem, 1vw + 0.9rem, 1.5rem); line-height: 1.25; margin-top: 12px; }
 .belief p:not(.eyebrow) { color: var(--ink-dim); margin: 14px 0 0; font-size: 0.92rem; }
 
-.faces { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: clamp(36px, 6vw, 84px); align-items: center; }
+.faces { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(36px, 6vw, 84px); align-items: center; }
 .portrait {
-  aspect-ratio: 4 / 5; border-radius: 22px; border: 1px solid var(--line);
+  aspect-ratio: 5 / 4; border-radius: 22px; border: 1px solid var(--line);
   background: linear-gradient(155deg, rgba(234, 228, 214, 0.07), rgba(0, 0, 0, 0) 60%);
   display: flex; align-items: center; justify-content: center; text-align: center; padding: 28px;
 }
 .portrait { padding: 0; overflow: hidden; }
-.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 32%; display: block; }
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
 .faces h2 { font-size: clamp(1.7rem, 2vw + 1.1rem, 2.4rem); line-height: 1.18; margin-top: 14px; }
 .faces p:not(.eyebrow) { color: var(--ink-dim); margin: 20px 0 0; max-width: 50ch; }
 
@@ -833,7 +858,7 @@ html:not(.js) .page:target { display: block; }
 .recap .row { display: flex; justify-content: space-between; gap: 16px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .recap .row.total { color: var(--ink); font-weight: 600; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; }
 .pay-alt { color: var(--ink-dim); font-size: 0.9rem; margin-top: 20px; }
-.done-box { margin-top: 28px; border: 1px solid rgba(248, 217, 155, 0.3); border-radius: 18px; padding: 26px 28px; }
+.done-box { margin-top: 28px; border: 1px solid rgba(var(--gold-rgb), 0.3); border-radius: 18px; padding: 26px 28px; }
 .done-box .no { color: var(--gold); font-weight: 600; font-size: 1.05rem; margin: 0; font-variant-numeric: tabular-nums; }
 .done-box p { color: var(--ink-dim); margin: 10px 0 0; }
 
@@ -856,7 +881,7 @@ html:not(.js) .page:target { display: block; }
 
 .member {
   display: flex; align-items: center; gap: 22px; margin-top: 36px; flex-wrap: wrap;
-  border: 1px solid rgba(248, 217, 155, 0.35); border-radius: 20px; padding: 26px 30px;
+  border: 1px solid rgba(var(--gold-rgb), 0.35); border-radius: 20px; padding: 26px 30px;
   background: linear-gradient(150deg, rgba(30, 57, 50, 0.45), rgba(0, 0, 0, 0.2));
 }
 .member__z { height: 44px; width: auto; display: block; }
@@ -902,23 +927,23 @@ html:not(.js) .page:target { display: block; }
    Everything in here is for narrow viewports only; the desktop rules above
    are untouched. */
 @media (max-width: 768px) {
-  /* The whole of The First Chapter comes first — eyebrow, heading and the
-     paragraph under it — then the bag shares a row with its two facts,
-     then the buying controls. The copy introduces the bag, so it reads
-     ahead of it rather than after. */
-  .product { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); column-gap: 18px; }
-  .product__eyebrow { grid-column: 1 / -1; grid-row: 1; margin-bottom: 14px; }
-  .product__copy    { grid-column: 1 / -1; grid-row: 2; margin-bottom: 30px; }
-  .product__shot    { grid-column: 1; grid-row: 3; align-self: center; }
-  .product .facts   { grid-column: 2; grid-row: 3; align-self: center; }
-  .product .buy     { grid-column: 1 / -1; grid-row: 4; }
+  /* One column, in reading order: the eyebrow and the copy introduce the
+     bag, then the bag at the full width of the screen, then its two facts,
+     then the buying controls. The bag shared a row with the facts for a
+     while, which bought a little scroll at the cost of the one picture the
+     section is built around. */
+  .product { grid-template-columns: 1fr; column-gap: 0; }
+  .product__eyebrow { grid-column: 1; grid-row: 1; margin-bottom: 14px; }
+  .product__copy    { grid-column: 1; grid-row: 2; margin-bottom: 26px; }
+  .product__shot    { grid-column: 1; grid-row: 3; }
+  .product .facts   { grid-column: 1; grid-row: 4; }
+  .product .buy     { grid-column: 1; grid-row: 5; }
 
   .shot { max-width: 100%; margin-inline: auto; }
 
-  /* Beside the bag there is no room for two columns, so the two facts
-     stack. The rule above them goes with the row: it separated them from
-     the copy, and the copy is no longer above. */
-  .facts { grid-template-columns: 1fr; gap: 18px; margin: 0; padding-top: 0; border-top: 0; }
+  /* Full width again, so the two facts go back side by side with the rule
+     above them that separates them from the bag. */
+  .facts { grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0 0; padding-top: 24px; border-top: 1px solid var(--line); }
   .facts dd { font-size: 0.82rem; }
 
   /* Closer dots. The painted core stays 8px; the button narrows from 44 to
@@ -1163,18 +1188,18 @@ html:not(.js) .page:target { display: block; }
     </div>
 
     <div class="product__copy" data-reveal>
-      <h2>Meet Castano &mdash; Because Ordinary Coffee is Just So&hellip; Ordinary</h2>
-      <p class="lede">Looking for coffee that doesn&rsquo;t just wake you up but makes your taste buds write a thank-you letter? This is coffee with personality, and yes, it knows it&rsquo;s better than the rest.</p>
+      <h2>Meet Castano</h2>
+      <p class="lede">Our take on good coffee. Carefully selected, roasted in Bern and made to be enjoyed every day.</p>
     </div>
 
       <dl class="facts" data-reveal>
         <div>
           <dt>Flavour Profile</dt>
-          <dd>Smooth elegance, nutty notes, a touch of sweetness.</dd>
+          <dd>Rich body, delicate nutty notes and a subtly sweet finish</dd>
         </div>
         <div>
           <dt>Origin</dt>
-          <dd>Brazil, Indonesia, India &amp; Honduras.</dd>
+          <dd>Brazil, Indonesia, India &amp; Honduras</dd>
         </div>
       </dl>
 
@@ -1234,11 +1259,11 @@ html:not(.js) .page:target { display: block; }
 
 <section class="pad" id="faces">
   <div class="rail faces">
-    <div class="portrait" data-reveal><img width="900" height="1663" loading="lazy" decoding="async" src="img/founders.webp" alt="The two ZUNO founders"></div>
+    <div class="portrait" data-reveal><img width="1400" height="1120" loading="lazy" decoding="async" src="img/founders.webp" alt="The two ZUNO founders side by side, with bags of Castano on the sideboard next to them"></div>
     <div data-reveal>
       <p class="eyebrow">Faces Behind ZUNO</p>
-      <h2>Two friends. No big plans. Just a desire to bring an idea to life.</h2>
-      <p>ZUNO is what happens when you sit together, talk about everything and nothing, and then think, &ldquo;Why not just go for it?&rdquo; It&rsquo;s not about the end goal &mdash; it&rsquo;s about building a community that&rsquo;s just as excited as we are.</p>
+      <h2>Two friends. One idea.</h2>
+      <p>ZUNO grew naturally from our friendship and a shared appreciation for quality, design and good coffee. We want the world of ZUNO to reflect not only what we love, but also what you&rsquo;re looking for. We enjoy listening, sharing ideas and finding ways to bring them to life.</p>
     </div>
   </div>
 </section>
@@ -1618,9 +1643,7 @@ html:not(.js) .page:target { display: block; }
     <ul>
       <li>Credit and debit cards</li>
       <li>Apple Pay</li>
-      <li>Link</li>
       <li>TWINT</li>
-      <li>PayPal</li>
     </ul>
     <p>Payments are processed by Stripe at the time of purchase. Which of these methods appear at checkout depends on your device, browser and location &mdash; Apple Pay, for example, is shown only on Apple devices, and TWINT only to customers in Switzerland.</p>
 

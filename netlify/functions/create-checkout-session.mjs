@@ -508,7 +508,13 @@ export async function build(stripe, body, origin, opts = {}) {
     if (giftCode !== null) {
       const payable = physicalSubtotal(lines, fnfPriceById, fnfCatalogue);
       const card = await gift.load(giftCode);
-      if (!card) return json(400, { error: 'That gift card is not valid.', reason: 'unknown' });
+      /* Same answer for a card that does not exist and one that belongs to
+         the other mode — see lib/giftcard.mjs. The till is the second place
+         this is checked, because validate-code is a courtesy to the cart
+         and this is where the money is settled. */
+      if (!card || !gift.usableHere(card)) {
+        return json(400, { error: 'That gift card is not valid.', reason: 'unknown' });
+      }
       const balance = gift.available(card);
       if (balance <= 0) {
         return json(400, { error: 'That gift card is empty.', reason: 'empty' });
