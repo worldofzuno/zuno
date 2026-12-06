@@ -218,7 +218,7 @@ the Dashboard avoids that entirely.
 
 ### Scope and the secret flag — do this while you are in there
 
-Every one of the sixteen variables is currently scoped to **builds,
+Every one of the seventeen variables is currently scoped to **builds,
 functions, post-processing and runtime**, and none is marked as containing
 a secret value. Nothing here needs any of them at build time: the build
 command is `echo`, because `site/` is already finished. What that scope
@@ -241,7 +241,8 @@ secret values** on these five:
 
 In the Dashboard: **Site configuration → Environment variables**, then for
 each one **Options → Edit**, untick the scopes, tick the secret box, save.
-Two minutes for all sixteen.
+Two minutes for all seventeen. A step-by-step version of this, with the
+values filled in, is in `SWITCH.md`.
 
 With the CLI it is one line each, and `--secret` only on the five:
 
