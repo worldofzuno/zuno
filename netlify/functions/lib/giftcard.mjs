@@ -89,9 +89,23 @@ export const keyFor = (code) => `gift/${normalise(code)}`;
  *
  * One expression, because three places asked the same question and a
  * fourth was about to.
+ *
+ * It reads the middle of the key, not the front. Stripe's current dialog
+ * asks what a new key is for and which APIs it may touch, and anything
+ * short of every permission is issued as `rk_live_…` rather than
+ * `sk_live_…`. This shop's own key is one of those: it may create and read
+ * Checkout Sessions, create a coupon and read a price, and may not move
+ * money off the account. Matching `sk_live_` alone called that test mode,
+ * which would have let every card minted while testing buy real coffee.
+ *
+ * No key, or one shaped like neither, reads as test: nothing can be
+ * charged without a key Stripe accepts, so nothing is live.
  */
-export const liveNow = () =>
-  String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_live_');
+export const liveNow = () => {
+  const key = String(process.env.STRIPE_SECRET_KEY || '');
+  if (/^[a-z]+_test_/.test(key)) return false;
+  return /^[a-z]+_live_/.test(key);
+};
 
 /**
  * Whether a card belongs to the mode the shop is running in.

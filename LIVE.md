@@ -184,7 +184,7 @@ the next deploy.
 
 | | |
 | --- | --- |
-| `STRIPE_SECRET_KEY` | `sk_live_…`, from the Dashboard |
+| `STRIPE_SECRET_KEY` | `rk_live_…`, from the Dashboard — see below |
 | `STRIPE_PRICE_CASTANO_200G` | `price_1UiCZ5CX36OCH36s4Xv8RpWG` |
 | `STRIPE_PRICE_CASTANO_500G` | `price_1UiCZ9CX36OCH36s8jjP6Oq5` |
 | `STRIPE_PRICE_FNF_CASTANO_200G` | `price_1UiCZ5CX36OCH36sbpoUXsW5` |
@@ -209,6 +209,21 @@ one `all`, so it takes four edits, or one delete and one create scoped to
 
 `RESEND_WEBHOOK_SECRET` is Resend's, not Stripe's, and does not change
 when Stripe does.
+
+### The live key is `rk_live_`, not `sk_live_`
+
+Stripe no longer hands a new account a ready-made secret key. Its dialog
+asks what the key is for and which APIs it may touch, and anything short of
+full access comes back as a restricted key, `rk_live_…`. The one this shop
+uses may create, list and retrieve Checkout Sessions, create a coupon and
+retrieve a price — the five calls the code makes — and may not move money
+off the account.
+
+`liveNow()` in `lib/giftcard.mjs` therefore reads the middle of the key,
+not its front. It matched `sk_live_` alone until 2026-12-09, which would
+have called this key test mode and let every gift card minted while testing
+be spent as real money. If a future key is issued in a shape that is
+neither `…_live_…` nor `…_test_…`, that function is the one place to change.
 
 Netlify's API cannot update a variable that already exists — it answers 422
 whatever the value — so each one is deleted and created again. Doing it in
@@ -247,7 +262,7 @@ values filled in, is in `SWITCH.md`.
 With the CLI it is one line each, and `--secret` only on the five:
 
 ```
-netlify env:set STRIPE_SECRET_KEY "sk_live_…" --scope functions,runtime --secret
+netlify env:set STRIPE_SECRET_KEY "rk_live_…" --scope functions,runtime --secret
 netlify env:set STRIPE_PRICE_CASTANO_200G "price_…" --scope functions,runtime
 ```
 

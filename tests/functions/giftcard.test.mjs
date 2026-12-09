@@ -293,6 +293,48 @@ test('test and live cards are distinguishable', async () => {
   assert.equal(l.livemode, true);
 });
 
+/* Stripe no longer hands out a plain sk_live_ on a new account. Its key
+   dialog asks what the key is for and what it may touch, and a key with
+   anything less than every permission comes back as rk_live_ — which is
+   what this shop's own key turned out to be. Reading only the sk_ prefix,
+   liveNow() called that test mode, and a test card would have bought real
+   coffee: exactly the hole usableHere() was written to close. The mode is
+   in the middle of the key, not at the front of it. */
+
+test('liveNow reads the mode, not the kind of key', () => {
+  const was = process.env.STRIPE_SECRET_KEY;
+  const reads = (key) => {
+    if (key === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = key;
+    return gc.liveNow();
+  };
+  try {
+    assert.equal(reads('sk_live_51abc'), true, 'a full secret key, live');
+    assert.equal(reads('rk_live_51abc'), true, 'a restricted key is just as live');
+    assert.equal(reads('sk_test_51abc'), false);
+    assert.equal(reads('rk_test_51abc'), false);
+    /* No key at all: nothing can be charged, so nothing is live. */
+    assert.equal(reads(''), false);
+    assert.equal(reads(undefined), false);
+  } finally {
+    if (was === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = was;
+  }
+});
+
+test('a test card is refused under a restricted live key', async () => {
+  useMemoryStore();
+  const card = await gc.issue({ amount: 2500, issuedFor: 'cs_t', livemode: false });
+  const was = process.env.STRIPE_SECRET_KEY;
+  process.env.STRIPE_SECRET_KEY = 'rk_live_pretend_this_is_the_real_one';
+  try {
+    assert.equal(gc.usableHere(await gc.load(card.code)), false);
+  } finally {
+    if (was === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = was;
+  }
+});
+
 /* ------------------------------------------- when an order is refunded --- */
 
 test('a refunded order gives the credit back', async () => {

@@ -20,10 +20,22 @@ Fünf Werte. Sammle sie alle, **bevor** du in Netlify etwas änderst.
 Stripe Dashboard, oben rechts auf **Live** umschalten (nicht Testmodus,
 nicht Sandbox). Konto `acct_1ULOPSCX36OCH36s`, es heisst „Worldofzuno".
 
-**Developers → API keys → Secret key → Reveal**
+**Developers → API keys → Geheimschlüssel erstellen**
 
-Beginnt mit `sk_live_`. Lässt er sich nicht mehr anzeigen, mach mit
-**Create secret key** einen neuen und nimm den.
+Auf einem neuen Konto liegt kein fertiger Geheimschlüssel mehr bereit, du
+legst einen an. Der Dialog fragt zweimal:
+
+1. Wozu? → **Ihre eigene Integration aufbauen**
+2. Welche Rechte? → **Vollständiger Zugriff (ausser sensible Vorgänge)**
+
+Der Shop ruft bei Stripe genau fünf Dinge auf — `checkout.sessions.create`,
+`.list`, `.retrieve`, `coupons.create` und `prices.retrieve` — und nie
+etwas, das Geld vom Konto wegbewegt. Vollzugriff wäre mehr Recht bei mehr
+Risiko ohne Gegenwert, und die Rechte lassen sich nachträglich nicht ändern.
+
+Stripe zeigt den Wert **einmal**. Er beginnt mit **`rk_live_`**, nicht mit
+`sk_live_`: alles unterhalb von Vollzugriff gibt Stripe als eingeschränkten
+Schlüssel aus. Das ist richtig so, und `liveNow()` kennt beide Formen.
 
 ### b) Das Webhook-Signing-Secret
 
