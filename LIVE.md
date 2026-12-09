@@ -1,5 +1,11 @@
 # Switching Stripe to live
 
+> **Done on 2026-12-09.** The shop runs on live keys and has taken,
+> confirmed and refunded a real order — CHF 21.90, paid by TWINT. What
+> follows is the record of how, and the recipe for whoever has to do it
+> again. `SWITCH.md` is the same thing written to be followed rather than
+> read, and ends with what came out differently from the plan.
+
 Everything in the shop already works; what changes is which Stripe account
 it talks to. Test and live mode share no objects at all — every product,
 price, coupon and webhook has to exist twice — so this is a list of things

@@ -1,5 +1,11 @@
 # Umschalten auf Live — die Variablen setzen
 
+> **Erledigt am 9. Dezember 2026.** Der Shop läuft auf Live-Schlüsseln und
+> hat eine echte Bestellung angenommen, bestätigt und zurückerstattet. Was
+> unten steht, ist ab jetzt die Rückschau — und die Anleitung für den Tag,
+> an dem jemand das noch einmal tun muss. Was dabei anders kam als geplant,
+> steht am Schluss unter *Was wirklich passiert ist*.
+
 Eine Sitzung, siebzehn Variablen, ein Deploy am Ende. Lies die Seite einmal
 ganz, bevor du die erste anfasst.
 
@@ -231,3 +237,55 @@ neuen angekommen ist, ist die Rotation fertig.
 
 Die Sandbox-Schlüssel irgendwo behalten. Der Weg zurück sind dieselben neun
 Variablen und ein Deploy.
+
+---
+
+## Was wirklich passiert ist
+
+Vier Dinge kamen anders, als diese Seite sie zuerst beschrieb. Alle vier
+stehen oben schon korrigiert; hier, warum.
+
+**Es sind siebzehn Variablen, nicht sechzehn.** `LIVE.md` hatte falsch
+gezählt und diese Seite hat es übernommen. Nachgezählt: sieben Preise, der
+Schlüssel, das Webhook-Secret, das Gutschein-Produkt, zwei Resend-Werte,
+der Admin-Token, die F&F-Codes und drei Mail-Adressen.
+
+**Der Live-Schlüssel ist `rk_live_`, nicht `sk_live_`.** Stripe hält auf
+einem neuen Konto keinen fertigen Geheimschlüssel mehr bereit, und alles
+unterhalb von Vollzugriff kommt als eingeschränkter Schlüssel zurück.
+`liveNow()` prüfte wörtlich auf `sk_live_` und hätte den Live-Shop deshalb
+für den Testmodus gehalten — womit `usableHere()`, die Sperre gegen das
+Ausgeben von Testgutscheinen als echtes Geld, jede davon durchgewunken
+hätte. Der Modus steht seither in der Mitte des Schlüssels, nicht vorn.
+
+**Netlify kann eine Variable nicht ändern, nur löschen und neu anlegen.**
+Die API antwortet sonst mit 422. Scopes auf `functions, runtime` setzen gab
+403 und das Secret-Flag 422 — beides sind auf dem Gratisplan offenbar keine
+API-Funktionen. Über das Dashboard ging das Secret-Flag dann doch: beide
+Stripe-Geheimnisse stehen auf `is_secret: true`.
+
+**Der Checkout trägt die Marke.** Als diese Seite entstand, waren Logo,
+Icon und Farben im Stripe-Konto leer. Sie sind es nicht mehr.
+
+## Wie bewiesen wurde, dass es läuft
+
+Nicht durch Zusehen, sondern durch eine echte Bestellung: **ZFVXUP5V**,
+CHF 21.90, bezahlt über **TWINT** — nicht über eine Karte, was der bessere
+Test ist, weil TWINT im Live-Konto abgeschaltet war, als das hier anfing,
+und weil die meisten Schweizer Kundinnen so bezahlen.
+
+Jeder Schritt einzeln nachgesehen, keiner geglaubt:
+
+| | |
+| --- | --- |
+| Sitzung entsteht mit Live-Schlüssel und Live-Preisen | `cs_live_…`, CHF 14.90 + 7.00, keine `No such price` |
+| Zahlung | `payment_status: paid`, `pi_…` vorhanden |
+| Webhook kommt an und wird verarbeitet | die beiden Bestellmails existieren nur dadurch |
+| Mails | an die Kundin und an den Shop, beide `delivered` |
+| Bestand | `castano-200g` um eins gefallen |
+| Rückerstattung | `refunded: true`, `amount_refunded: 2190` |
+| Webhook verarbeitet die Rückerstattung | Mail *Refunded CHF 21.90* zugestellt |
+| Bestand zurück | wieder hinauf |
+
+Der Weg zurück in die Sandbox ist unverändert: dieselben neun Variablen und
+ein Deploy.
