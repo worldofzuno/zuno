@@ -1012,3 +1012,73 @@ test('a discount on its own is still shown', () => {
   assert.match(text, /Discount\s+-CHF 4\.49/);
   assert.match(text, /500 g.*CHF 29\.90/);
 });
+
+/* --------------------------------------------------------- a dispute --- */
+
+/* A chargeback is the one event with a clock on it. The customer's bank
+   takes the money back and gives the shop a window to answer with
+   evidence; miss it and the case is lost by default. Nothing here listened
+   for it, so a dispute would have been invisible: the order would have
+   stayed paid, the bags stayed sold, and the deadline passed with nobody
+   the wiser. These tests are that gap. */
+
+const DISPUTED = {
+  id: 'cs_test_DISPUTE1', object: 'checkout.session', livemode: false,
+  payment_status: 'paid', currency: 'chf', amount_total: 2190,
+  total_details: { amount_discount: 0, amount_shipping: 700, amount_tax: 0 },
+  customer_details: { email: 'kundin@example.ch', name: 'A Kundin' },
+  metadata: { lines: '[["castano-200g",1,"Whole Beans"]]', stock_ref: 'pre_disp' },
+  line_items: { data: [] },
+};
+
+const dispute = (over = {}) => ({
+  id: 'dp_1', charge: 'ch_1', payment_intent: 'pi_1', amount: 2190, currency: 'chf',
+  reason: 'product_not_received', status: 'needs_response',
+  evidence_details: { due_by: 1799000000, has_evidence: false, past_due: false },
+  ...over,
+});
+
+test('a dispute is recognised and raises an alarm with its deadline', async () => {
+  freshStore();
+  const seen = [];
+  const out = await mod.handleEvent(
+    { type: 'charge.dispute.created', data: { object: dispute() } },
+    refundStub(DISPUTED),
+    { alarm: async (kind, detail) => { seen.push({ kind, detail }); } }
+  );
+
+  assert.equal(out, 'disputed', 'the event must not fall through as ignored');
+  assert.equal(seen.length, 1, 'exactly one alarm');
+  assert.match(seen[0].detail, /DISPUTE1/, 'names the order');
+  assert.match(seen[0].detail, /21\.90/, 'names the amount');
+  assert.match(seen[0].detail, /product_not_received/, 'names the reason');
+  assert.match(seen[0].detail, /deadline/i, 'names the deadline');
+});
+
+test('a dispute that closes says how it ended', async () => {
+  freshStore();
+  const seen = [];
+  const out = await mod.handleEvent(
+    { type: 'charge.dispute.closed', data: { object: dispute({ status: 'lost' }) } },
+    refundStub(DISPUTED),
+    { alarm: async (kind, detail) => { seen.push({ kind, detail }); } }
+  );
+
+  assert.equal(out, 'dispute-closed');
+  assert.equal(seen.length, 1);
+  assert.match(seen[0].detail, /lost/);
+});
+
+test('a dispute on a charge the shop never made is still raised', async () => {
+  freshStore();
+  const seen = [];
+  const out = await mod.handleEvent(
+    { type: 'charge.dispute.created', data: { object: dispute() } },
+    refundStub(null),
+    { alarm: async (kind, detail) => { seen.push({ kind, detail }); } }
+  );
+
+  assert.equal(out, 'dispute-unmatched');
+  assert.equal(seen.length, 1, 'silence would be the one unacceptable answer');
+  assert.match(seen[0].detail, /dp_1/);
+});
