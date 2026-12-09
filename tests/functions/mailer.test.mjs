@@ -213,7 +213,7 @@ test('nothing is sent from noreply@', async () => {
   clearEnv();
 });
 
-test('a bare address still arrives as ZUNO', async () => {
+test('a bare address still arrives as WORLDOFZUNO', async () => {
   clearEnv();
   process.env.RESEND_API_KEY = 're_test_key';
 
@@ -222,7 +222,7 @@ test('a bare address still arrives as ZUNO', async () => {
   process.env.MAIL_FROM = 'info@worldofzuno.com';
   let calls = stubFetch();
   await quiet(() => send(MSG));
-  assert.equal(calls[0].body.from, 'ZUNO <info@worldofzuno.com>');
+  assert.equal(calls[0].body.from, 'WORLDOFZUNO <info@worldofzuno.com>');
 
   process.env.MAIL_FROM_NAME = 'ZUNO Shop';
   calls = stubFetch();
@@ -256,7 +256,7 @@ test('what the mail shows and where a reply lands are two things', async () => {
   process.env.RESEND_API_KEY = 're_test_key';
   const calls = stubFetch();
   await quiet(() => send(MSG));
-  assert.equal(calls[0].body.from, 'ZUNO <info@worldofzuno.com>');
+  assert.equal(calls[0].body.from, 'WORLDOFZUNO <info@worldofzuno.com>');
   assert.equal(calls[0].body.reply_to, 'somewhere-that-works@example.com',
     'the Reply button is the path almost everybody takes');
   clearEnv();

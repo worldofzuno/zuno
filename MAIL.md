@@ -116,7 +116,7 @@ a customer who hits reply on an order confirmation is asking a question, and
 a mailbox that swallows it costs a sale; and spam filters — Microsoft's
 above all — count `noreply@` on a young domain against it.
 
-A bare address is enough. `MAIL_FROM_NAME` (default `ZUNO`) is put in front
+A bare address is enough. `MAIL_FROM_NAME` (default `WORLDOFZUNO`) is put in front
 of it, so the reader sees a name rather than a mailbox. The address is the
 part that changes; the name is the brand and belongs in one place. A full
 `Name <addr>` pair is taken as written.

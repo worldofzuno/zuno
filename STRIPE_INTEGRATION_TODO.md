@@ -33,7 +33,7 @@ existing call already had real values and they were kept. What is missing is
 | `STRIPE_PRICE_GIFT_25` / `_50` / `_100` | sandbox ids | The **live** gift card Prices, on a product marked `shippable: false`. |
 | `STRIPE_PRODUCT_GIFT` | sandbox `prod_VNGsiJ…` | The **live** gift card Product. The chosen-amount option bills against it inline, so there is no fourth Price. |
 | `MAIL_PROVIDER`, `RESEND_API_KEY` or `POSTMARK_SERVER_TOKEN` | empty | Your mail provider. **Until one is set, no mail is sent** — order confirmations and gift card codes go to the function log instead. |
-| `MAIL_FROM` | `info@worldofzuno.com` | Must be on a domain the provider has verified, or every message is refused. A bare address is enough — `MAIL_FROM_NAME` (default `ZUNO`) goes in front of it. Not `noreply@`: see [MAIL.md](MAIL.md). |
+| `MAIL_FROM` | `info@worldofzuno.com` | Must be on a domain the provider has verified, or every message is refused. A bare address is enough — `MAIL_FROM_NAME` (default `WORLDOFZUNO`) goes in front of it. Not `noreply@`: see [MAIL.md](MAIL.md). |
 | `MAIL_TO` | empty | Where new-order notices reach you. |
 | `STRIPE_WEBHOOK_SECRET` | empty | The signing secret of your webhook endpoint, `whsec_…`. Each endpoint has its own, and test and live differ. |
 | `ORDER_NOTIFY_URL` | empty | Optional. Where a paid order is POSTed as JSON. Unset is supported — orders go to the Netlify function log instead, which is durable but is not an inbox. |

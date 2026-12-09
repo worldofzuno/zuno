@@ -32,7 +32,7 @@ const FROM = () => {
      decode — and because the address is the part that changes, while the
      name is the brand and belongs in one place. */
   if (set.includes('<')) return set;
-  const name = (process.env.MAIL_FROM_NAME || 'ZUNO').trim();
+  const name = (process.env.MAIL_FROM_NAME || 'WORLDOFZUNO').trim();
   return `${name} <${set || 'info@worldofzuno.com'}>`;
 };
 const PROVIDER = () => (process.env.MAIL_PROVIDER || 'auto').toLowerCase();
@@ -302,7 +302,14 @@ export async function alarm(kind, detail, { now = Date.now() } = {}) {
 export const PALETTE = {
   /* The site's own: black ground, the gold, the beige it writes in. */
   bg: '#000000',
-  band: '#000000',
+  /* The band behind the wordmark is the deep green, not the ground. The
+     logo PNG carries that same green baked in, because it has no alpha —
+     a transparent one would have shown the gold's antialiasing fringed
+     against whatever a client decided to paint behind it. The two values
+     must stay in step: change this and regenerate the image from
+     site/img/zuno-wordmark.png, which is the one with a real alpha
+     channel. */
+  band: '#1e3932',
   /* A hair off black, so the card is a card and not a hole. */
   card: '#0d0c0a',
   /* The site's --beige, as the ink. */
