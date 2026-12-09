@@ -170,7 +170,10 @@ test('no reply ever carries the configured codes or a secret', async () => {
     const blob = JSON.stringify(body);
     assert.ok(!blob.includes('CAPPED'));
     assert.ok(!blob.includes('GONE'));
-    assert.ok(!blob.includes('sk_test'));
+    /* The key itself, whatever shape it has. Naming one prefix stopped
+       guarding anything the day the real key turned out to be rk_live_. */
+    assert.ok(!blob.includes(process.env.STRIPE_SECRET_KEY));
+    assert.ok(!/\b[a-z]+_(test|live)_/.test(blob));
     assert.ok(!blob.includes('price_fnf'));
   }
   // and a wrong guess is not told which codes exist
