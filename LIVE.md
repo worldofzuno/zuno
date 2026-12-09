@@ -116,6 +116,17 @@ nothing else, so until that switch the checkout offers one method more than
 the Terms admit. Check the Dashboard again before the first real customer,
 and keep that list and the Terms in step.
 
+Since 2026-12-09 that last sentence is not left to anybody's memory.
+`netlify/functions/payment-methods.mjs` asks Stripe once a day what the
+checkout would actually offer and mails an alarm when it is not the list in
+the Terms, staying silent when the two agree. Its `PROMISED` constant and
+the Terms are tied together by a test that reads the page, so the two
+cannot drift apart without going red. It only reads: switching a method
+back on is a decision about the business, and the outage that prompted it
+was Stripe declining the account for its category, where flipping the
+setting back would have been arguing with a review rather than answering
+it.
+
 ## What is in live mode now
 
 Created, read back and confirmed on 2026-12-05 in `acct_1ULOPSCX36OCH36s`.
