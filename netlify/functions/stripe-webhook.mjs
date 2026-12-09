@@ -767,8 +767,76 @@ async function tellTheShop(ref, charge, session, lines) {
   });
 }
 
-export async function handleEvent(event, stripe) {
+/**
+ * A chargeback: the customer's bank has taken the money back.
+ *
+ * This is the only thing that happens to an order with a clock attached.
+ * Stripe gives a window to answer with evidence — tracking, the
+ * confirmation mail, the terms the customer agreed to — and a window that
+ * passes unanswered is a case lost by default. Everything else the shop
+ * handles can wait until somebody looks; this cannot.
+ *
+ * So it does one thing and does it loudly: it says which order, how much,
+ * why, and by when. It does not try to answer the dispute, and it does not
+ * put the bags back on the shelf — a dispute is not a refund, it may yet be
+ * won, and deciding what to do about one is a judgement about a customer
+ * rather than a state change to automate.
+ *
+ * A dispute that matches no session of ours is raised too. It means a
+ * charge made somewhere other than this shop, which is worth knowing
+ * precisely because nothing here will account for it.
+ */
+export async function handleDispute(dispute, stripe, raise, closed = false) {
+  const chargeId = typeof dispute.charge === 'string'
+    ? dispute.charge : (dispute.charge || {}).id;
+  const pi = typeof dispute.payment_intent === 'string'
+    ? dispute.payment_intent : (dispute.payment_intent || {}).id;
+
+  let ref = null;
+  if (pi) {
+    const found = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
+    const session = (found.data || [])[0];
+    if (session) ref = String(session.id).slice(-8).toUpperCase();
+  }
+
+  const money = francs(dispute.amount || 0);
+  const why = dispute.reason || 'no reason given';
+
+  if (!ref) {
+    await raise('chargeback',
+      `a dispute (${dispute.id}) for ${money} on charge ${chargeId || 'unknown'}`
+      + ` matches no order in this shop — reason ${why}, status ${dispute.status}`);
+    return 'dispute-unmatched';
+  }
+
+  if (closed) {
+    await raise('chargeback-closed',
+      `the dispute on order ${ref} for ${money} is closed: ${dispute.status}`);
+    return 'dispute-closed';
+  }
+
+  const due = (dispute.evidence_details || {}).due_by;
+  const when = due
+    ? new Date(due * 1000).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+    : 'not stated by Stripe';
+
+  await raise('chargeback',
+    `order ${ref} is disputed for ${money} — reason ${why}.`
+    + ` Evidence deadline: ${when}. Answer it in the Stripe dashboard;`
+    + ` an unanswered dispute is lost by default.`);
+  return 'disputed';
+}
+
+export async function handleEvent(event, stripe, deps = {}) {
+  const raise = deps.alarm || alarm;
+
   if (event.type === 'charge.refunded') return handleRefund(event.data.object, stripe);
+  if (event.type === 'charge.dispute.created') {
+    return handleDispute(event.data.object, stripe, raise, false);
+  }
+  if (event.type === 'charge.dispute.closed') {
+    return handleDispute(event.data.object, stripe, raise, true);
+  }
   if (!HANDLED.has(event.type)) return 'ignored';
 
   /* The event carries a Checkout Session without its line items, and the

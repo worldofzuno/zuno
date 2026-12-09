@@ -186,11 +186,22 @@ checkout.session.async_payment_succeeded
 checkout.session.async_payment_failed
 checkout.session.expired
 charge.refunded
+charge.dispute.created
+charge.dispute.closed
 ```
 
 `charge.refunded` is the one that stops a refund being invisible: without
 it a refunded order still reads as paid, the bags stay counted as sold,
 and a gift card bought in that order stays spendable.
+
+The two dispute events were added on 2026-12-09. A chargeback is the only
+thing that happens to an order with a clock on it: the customer's bank
+takes the money back and Stripe gives a window to answer with evidence,
+and a window that passes unanswered is a case lost by default. Without
+these the shop would have learned of one only if somebody happened to read
+a Stripe mail. The handler raises the order, the amount, the reason and
+the deadline, and does nothing else — it does not restock and does not
+answer the dispute, because a dispute is not a refund and may yet be won.
 
 Its signing secret is **not** the test one. Each endpoint has its own.
 
