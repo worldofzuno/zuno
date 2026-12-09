@@ -289,3 +289,28 @@ Jeder Schritt einzeln nachgesehen, keiner geglaubt:
 
 Der Weg zurück in die Sandbox ist unverändert: dieselben neun Variablen und
 ein Deploy.
+
+## Die Rotation, 9. Dezember 2026
+
+Drei Werte ersetzt. Keiner davon steht in diesem Repository, in einem
+Commit oder in einem Protokoll — sie leben nur in Netlify.
+
+**`RESEND_API_KEY`** ist dabei enger geworden. Der alte hiess *Onboarding*
+und hatte vollen Zugriff auf das Resend-Konto. Der Shop ruft dort genau
+eines auf, `POST /emails` in `lib/mailer.mjs`, also hat der neue nur
+Senderecht und nur für `worldofzuno.com`. Der alte wird erst gelöscht,
+wenn über den neuen nachweislich eine Mail angekommen ist; bis dahin
+funktionieren beide.
+
+**`RESEND_WEBHOOK_SECRET`** wurde in Resend rotiert. Dort gibt es ein
+Fenster von 24 Stunden, in dem mit beiden Geheimnissen signiert wird — ein
+Bounce-Ereignis zwischen Rotation und Deploy geht also nicht verloren.
+
+**`ADMIN_TOKEN`** ist neu gewürfelt. Der alte war durch eine Chatsitzung
+gegangen. Der neue steht in Netlify und sonst nirgends: einmal dort
+ablesen, im Backoffice anmelden, danach die Variable als Secret markieren,
+und ab dann ist er auch dort nicht mehr lesbar.
+
+Alle drei liegen als ein einziger Wert für `all` statt als mehrere
+Kontextwerte, weil die Netlify-API sie so anlegt. Das Secret-Flag kann sie
+nicht setzen — das geht nur im Dashboard.
