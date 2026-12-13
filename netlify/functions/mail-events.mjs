@@ -113,7 +113,63 @@ export function inboundOf(event) {
   const html = e.html || e.html_body || '';
   const replyTo = address(e.reply_to || e.replyTo) || from;
   const attachments = Array.isArray(e.attachments) ? e.attachments.length : 0;
-  return { from, subject, text, html, replyTo, attachments, keys: Object.keys(e) };
+  const ids = {
+    inbox: d.inbox_id || d.inboxId || null,
+    thread: d.thread_id || d.threadId || (d.thread && d.thread.id) || null,
+    email: d.email_id || d.emailId || e.id || null,
+  };
+  return { from, subject, text, html, replyTo, attachments, ids, keys: Object.keys(e) };
+}
+
+/**
+ * The body, which the webhook does not carry.
+ *
+ * An `inbox.email.received` delivery is metadata only: who wrote, the
+ * subject, the ids, how many attachments — and no text and no html. That
+ * was found the hard way, by forwarding two messages that arrived
+ * correctly addressed and completely empty. So the body is fetched back
+ * with the ids the delivery does carry.
+ *
+ * Which path serves it is not something this code could be told from
+ * where it was written: Resend's API reference was unreachable, and
+ * guessing one path would have meant a forwarder that fails silently for
+ * the second time in a day. It therefore tries the plausible ones in turn
+ * and reports every status it got, so one real message settles it. Once
+ * the log names the winner, this list should shrink to it.
+ *
+ * Needs a key that may read the inbox. The shop's own key may only send,
+ * deliberately, so this is a second one and the forwarder works without
+ * it — just without bodies.
+ */
+export const INBOX_PATHS = [
+  (d) => `/inboxes/${d.inbox}/threads/${d.thread}/emails/${d.email}`,
+  (d) => `/inboxes/${d.inbox}/emails/${d.email}`,
+  (d) => `/inbox/${d.inbox}/threads/${d.thread}/emails/${d.email}`,
+];
+
+export async function fetchBody(ids, { key, get = fetch } = {}) {
+  if (!key) return { ok: false, why: 'no RESEND_INBOX_KEY set', tried: [] };
+  if (!ids.inbox || !ids.email) return { ok: false, why: 'the delivery carried no ids', tried: [] };
+
+  const tried = [];
+  for (const make of INBOX_PATHS) {
+    const path = make(ids);
+    let res;
+    try {
+      res = await get(`https://api.resend.com${path}`, {
+        headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
+      });
+    } catch (e) {
+      tried.push(`${path} -> ${(e && e.message) || 'threw'}`);
+      continue;
+    }
+    if (res && res.ok) {
+      try { return { ok: true, path, message: await res.json() }; }
+      catch { tried.push(`${path} -> 200 but not JSON`); continue; }
+    }
+    tried.push(`${path} -> ${res ? res.status : 'no response'}`);
+  }
+  return { ok: false, why: 'no path served it', tried };
 }
 
 /**
@@ -137,6 +193,7 @@ export async function forwardInbound(event, deps = {}) {
   const post = deps.send || send;
   const raise = deps.alarm || alarm;
   const to = (deps.shopInbox || shopInbox)();
+  const pull = deps.fetchBody || fetchBody;
 
   if (!to) {
     await raise('inbound mail could not be forwarded', 'MAIL_TO is not set; nowhere to send it');
@@ -159,6 +216,23 @@ export async function forwardInbound(event, deps = {}) {
     return 'skipped-own';
   }
 
+  /* The webhook carries no body, so it is fetched back. A failure here
+     is reported and the message still goes on — knowing that a customer
+     wrote, and being able to reply to them, beats silence. */
+  if (!m.text && !m.html) {
+    const got = await pull(m.ids, { key: process.env.RESEND_INBOX_KEY });
+    if (got.ok) {
+      const b = got.message || {};
+      m.text = b.text || b.text_body || b.plain || '';
+      m.html = b.html || b.html_body || '';
+      console.log(`[inbound:body] read from ${got.path}`);
+    } else if (process.env.RESEND_INBOX_KEY) {
+      await raise('inbound mail arrived without its body',
+        `from ${m.from}, "${m.subject}": ${got.why}.`
+        + ` Tried: ${got.tried.join(' | ') || 'nothing'}`);
+    }
+  }
+
   const note = m.attachments
     ? `\n\n[${m.attachments} attachment${m.attachments === 1 ? ' was' : 's were'} not carried over.`
       + ` Open the message in Resend to get them.]`
@@ -179,7 +253,7 @@ export async function forwardInbound(event, deps = {}) {
     replyTo: m.replyTo,
     subject: m.subject,
     text: `From: ${m.from}\nTo: info@worldofzuno.com\n\n`
-      + `${m.text || (m.html ? '(this message was HTML only; see the formatted part)' : '(no body)')}`
+      + `${m.text || (m.html ? '(this message was HTML only; see the formatted part)' : '(the body could not be read — open the message in Resend)')}`
       + note,
   };
 

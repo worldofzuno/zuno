@@ -186,7 +186,7 @@ test('a message with neither part says so rather than looking blank', async () =
   const s = spy();
   await mod.forwardInbound(arrival({ text: '', html: '' }), s.deps);
   assert.equal(s.posted[0].html, undefined, 'no empty HTML part is invented');
-  assert.match(s.posted[0].text, /no body/i);
+  assert.match(s.posted[0].text, /could not be read.*open the message in Resend/i);
 });
 
 test('the sender shown in the HTML header is escaped', async () => {
@@ -197,4 +197,118 @@ test('the sender shown in the HTML header is escaped', async () => {
   }), s.deps);
   assert.doesNotMatch(s.posted[0].html.split('<hr')[0], /<script>/,
     'what the sender chose to call themselves cannot become markup in our header');
+});
+
+/* ------------------------------------------- fetching the body back --- */
+
+/* The webhook turned out to carry no body at all: an inbox.email.received
+   delivery is metadata and ids, nothing more. Two messages were forwarded
+   correctly addressed and completely empty before that was known. The
+   body is fetched back with those ids, and because the API reference was
+   unreachable from where this was written, the fetcher tries the
+   plausible paths rather than betting on one. */
+
+const ids = { inbox: 'inb_1', thread: 'thr_1', email: 'eml_1' };
+
+const reply = (status, body) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => body,
+});
+
+test('the first path that serves the message wins, and is named', async () => {
+  const seen = [];
+  const got = await mod.fetchBody(ids, {
+    key: 'k',
+    get: async (url) => {
+      seen.push(url);
+      return url.includes('/threads/') ? reply(200, { text: 'Der Rumpf' }) : reply(404);
+    },
+  });
+  assert.equal(got.ok, true);
+  assert.match(got.path, /\/threads\//);
+  assert.equal(got.message.text, 'Der Rumpf');
+  assert.equal(seen.length, 1, 'it stops at the first that works');
+});
+
+test('a later path is reached when the first does not serve it', async () => {
+  const got = await mod.fetchBody(ids, {
+    key: 'k',
+    get: async (url) => (url.includes('/threads/') ? reply(404) : reply(200, { text: 'Da' })),
+  });
+  assert.equal(got.ok, true);
+  assert.equal(got.message.text, 'Da');
+});
+
+test('when no path serves it, every status tried is reported', async () => {
+  const got = await mod.fetchBody(ids, { key: 'k', get: async () => reply(403) });
+  assert.equal(got.ok, false);
+  assert.equal(got.tried.length, mod.INBOX_PATHS.length);
+  assert.ok(got.tried.every((t) => t.endsWith('403')), 'each line carries its status');
+});
+
+test('a throwing request is caught and reported, not crashed on', async () => {
+  const got = await mod.fetchBody(ids, {
+    key: 'k',
+    get: async () => { throw new Error('socket hang up'); },
+  });
+  assert.equal(got.ok, false);
+  assert.match(got.tried.join(' '), /socket hang up/);
+});
+
+test('without a key it does not try at all', async () => {
+  let called = false;
+  const got = await mod.fetchBody(ids, { key: '', get: async () => { called = true; return reply(200, {}); } });
+  assert.equal(got.ok, false);
+  assert.equal(called, false);
+  assert.match(got.why, /RESEND_INBOX_KEY/);
+});
+
+test('a bodyless delivery is filled in from the fetch', async () => {
+  env();
+  const s = spy();
+  const out = await mod.forwardInbound(
+    { type: 'inbox.email.received',
+      data: { email: { from: 'k@example.ch', subject: 'Frage' }, inbox_id: 'inb_1',
+              thread_id: 'thr_1', email_id: 'eml_1' } },
+    { ...s.deps, fetchBody: async () => ({ ok: true, path: '/p', message: { text: 'Nachgeladen' } }) },
+  );
+  assert.equal(out, 'forwarded');
+  assert.match(s.posted[0].text, /Nachgeladen/);
+  assert.equal(s.raised.length, 0);
+});
+
+test('a failed fetch still forwards, and shouts about the gap', async () => {
+  env();
+  process.env.RESEND_INBOX_KEY = 'k';
+  const s = spy();
+  try {
+    const out = await mod.forwardInbound(
+      { type: 'inbox.email.received',
+        data: { email: { from: 'k@example.ch', subject: 'Frage' }, inbox_id: 'inb_1', email_id: 'eml_1' } },
+      { ...s.deps, fetchBody: async () => ({ ok: false, why: 'no path served it', tried: ['/a -> 404'] }) },
+    );
+    assert.equal(out, 'forwarded', 'the customer still gets through');
+    assert.equal(s.raised.length, 1);
+    assert.match(s.raised[0].detail, /\/a -> 404/, 'the alarm carries what was tried');
+  } finally { delete process.env.RESEND_INBOX_KEY; }
+});
+
+test('with no key configured, a missing body is not shouted about every time', async () => {
+  env();
+  delete process.env.RESEND_INBOX_KEY;
+  const s = spy();
+  await mod.forwardInbound(
+    { type: 'inbox.email.received', data: { email: { from: 'k@example.ch', subject: 'X' } } },
+    { ...s.deps, fetchBody: async () => ({ ok: false, why: 'no key', tried: [] }) },
+  );
+  assert.equal(s.raised.length, 0, 'a known limitation is not an alarm');
+});
+
+test('the ids are read out of the delivery as Resend writes them', () => {
+  const m = mod.inboundOf({
+    data: { email: { from: 'a@b.ch', id: 'eml_x' }, inbox_id: 'inb_x',
+            thread: { id: 'thr_x' } },
+  });
+  assert.deepEqual(m.ids, { inbox: 'inb_x', thread: 'thr_x', email: 'eml_x' });
 });

@@ -281,3 +281,37 @@ SITE_URL=https://worldofzuno.netlify.app node --input-type=module -e '
 `tests/functions/mailer.test.mjs` covers the frame, the sender composition
 and the adapters; `stripe-webhook.test.mjs` and `admin.test.mjs` cover what
 each mail says.
+
+
+## Post to info@, and how it reaches a person
+
+`info@worldofzuno.com` receives since 2026-12-13, through an MX record
+pointing at Resend. It receives into a Resend inbox, which is a second
+place nobody will open daily, so `mail-events.mjs` passes each message on
+to `MAIL_TO` — the address the shop already reads.
+
+The forwarded copy is sent **from** `info@`, because only this domain is
+signed and forging the writer's address would fail SPF. `Reply-To` carries
+the writer, so Reply answers the customer. Two senders are refused
+outright, our own address and the destination, because a forwarder that
+forwards to something that forwards back is how a loop starts.
+
+**The webhook carries no body.** An `inbox.email.received` delivery is
+metadata and ids — `from`, `subject`, `attachments`, `inbox_id`,
+`thread_id`, `email_id` — and nothing else. Two messages were forwarded
+correctly addressed and completely empty before that was understood. The
+body is therefore fetched back from the API with those ids.
+
+That needs `RESEND_INBOX_KEY`, a second Resend key that may read the
+inbox. The shop's own `RESEND_API_KEY` may only send, and narrowing it was
+deliberate, so the two are kept apart: if the sending key leaks, the
+inbox is not readable with it. Without `RESEND_INBOX_KEY` the forwarder
+still works and simply carries no bodies.
+
+Which API path serves an inbox message was not knowable from where this
+was written — Resend's reference was unreachable — so `INBOX_PATHS` lists
+the plausible ones and the fetcher tries them in turn, logging the one
+that worked. **Once a real message has named the winner, that list should
+be cut down to it.**
+
+Attachments are not carried over; the body says how many were left behind.
