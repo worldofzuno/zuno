@@ -22,7 +22,7 @@
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { alarm } from './lib/mailer.mjs';
+import { alarm, send, shopInbox } from './lib/mailer.mjs';
 
 /** How far out of step a delivery may be. Svix's own default. */
 const TOLERANCE_S = 5 * 60;
@@ -79,6 +79,108 @@ const KINDS = {
   'email.failed': 'a mail could not be sent',
 };
 
+/* ------------------------------------------------- post to info@ --- */
+
+/** The address the shop writes from, and so the one a loop would wear. */
+const OURS = () => String(process.env.MAIL_FROM || 'info@worldofzuno.com')
+  .replace(/^.*</, '').replace(/>.*$/, '').trim().toLowerCase();
+
+/** The bare address out of "Name <addr>", or the string as given. */
+export const address = (v) => {
+  const one = Array.isArray(v) ? v[0] : v;
+  const m = /<([^>]+)>/.exec(String(one || ''));
+  return (m ? m[1] : String(one || '')).trim();
+};
+
+/**
+ * What arrived at info@, read out of a payload whose exact field names
+ * are Resend's to choose.
+ *
+ * Written to accept more than one spelling on purpose. The shape of an
+ * `inbox.email.received` delivery was not known when this was written,
+ * only the shape of the message the API hands back, and guessing one
+ * spelling would have meant a forwarder that silently forwarded nothing.
+ * Anything it cannot read falls through to the alarm below, which reports
+ * the keys it did find — so the first real delivery teaches us the shape
+ * rather than disappearing.
+ */
+export function inboundOf(event) {
+  const d = (event && (event.data || event)) || {};
+  const e = d.email || d.inbound || d;
+  const from = address(e.from || e.sender || e.from_address);
+  const subject = e.subject || '(no subject)';
+  const text = e.text || e.text_body || e.plain || '';
+  const html = e.html || e.html_body || '';
+  const replyTo = address(e.reply_to || e.replyTo) || from;
+  const attachments = Array.isArray(e.attachments) ? e.attachments.length : 0;
+  return { from, subject, text, html, replyTo, attachments, keys: Object.keys(e) };
+}
+
+/**
+ * Hand it on to the shop's own inbox.
+ *
+ * info@ is the address on the Impressum, and it now receives — but it
+ * receives into a second place, and a mailbox nobody opens is barely
+ * better than one that bounces. So each message is passed to the address
+ * the shop already reads every day.
+ *
+ * It is sent FROM info@ rather than from whoever wrote, because only this
+ * domain is signed: forging the sender would fail SPF and land the lot in
+ * spam. Reply-To carries the writer instead, so pressing Reply answers
+ * the customer and not ourselves.
+ *
+ * Attachments are not carried over. They are named in the body instead,
+ * because a file that quietly vanishes is worse than one you are told to
+ * go and fetch.
+ */
+export async function forwardInbound(event, deps = {}) {
+  const post = deps.send || send;
+  const raise = deps.alarm || alarm;
+  const to = (deps.shopInbox || shopInbox)();
+
+  if (!to) {
+    await raise('inbound mail could not be forwarded', 'MAIL_TO is not set; nowhere to send it');
+    return 'no-inbox';
+  }
+
+  const m = inboundOf(event);
+
+  if (!m.from) {
+    await raise('inbound mail could not be read',
+      `a message arrived at info@ but no sender could be found in it.`
+      + ` Fields present: ${m.keys.join(', ') || 'none'}`);
+    return 'unreadable';
+  }
+
+  /* Our own address writing to us is either the shop talking to itself or
+     a loop starting. Neither is post from a customer. */
+  if (m.from.toLowerCase() === OURS() || m.from.toLowerCase() === String(to).toLowerCase()) {
+    console.log(`[inbound:skipped] ${m.from}`);
+    return 'skipped-own';
+  }
+
+  const note = m.attachments
+    ? `\n\n[${m.attachments} attachment${m.attachments === 1 ? ' was' : 's were'} not carried over.`
+      + ` Open the message in Resend to get them.]`
+    : '';
+
+  const r = await post({
+    to,
+    replyTo: m.replyTo,
+    subject: m.subject,
+    text: `From: ${m.from}\nTo: info@worldofzuno.com\n\n`
+      + `${m.text || '(no plain text in the original)'}${note}`,
+  });
+
+  if (!r.sent) {
+    await raise('inbound mail could not be forwarded',
+      `from ${m.from}, "${m.subject}": ${r.error || 'the send was refused'}`);
+    return 'unsent';
+  }
+  console.log(`[inbound:forwarded] ${m.from} -> ${to}`);
+  return 'forwarded';
+}
+
 export default async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'POST only' });
 
@@ -94,6 +196,11 @@ export default async (req) => {
 
   let event;
   try { event = JSON.parse(body); } catch { return json(400, { error: 'body must be JSON' }); }
+
+  if (event && event.type === 'inbox.email.received') {
+    await forwardInbound(event);
+    return json(200, { ok: true });
+  }
 
   const kind = KINDS[event && event.type];
   if (!kind) {
