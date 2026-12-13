@@ -151,3 +151,50 @@ test('with nowhere to forward to, it says so', async () => {
   assert.equal(s.raised.length, 1);
   assert.match(s.raised[0].detail, /MAIL_TO/);
 });
+
+/* What actually happened on the first real forward: Outlook sent the
+   message as HTML with no plain-text part, and the copy that reached the
+   shop said "(no plain text in the original)" and nothing else. The
+   message had arrived and been passed on, and was empty. */
+
+test('an HTML-only message is carried, not emptied', async () => {
+  env();
+  const s = spy();
+  const out = await mod.forwardInbound(arrival({
+    text: '', html: '<p>Ist der Castano auch als Pulver erhältlich?</p>',
+  }), s.deps);
+
+  assert.equal(out, 'forwarded');
+  const m = s.posted[0];
+  assert.ok(m.html, 'the HTML body is passed on');
+  assert.match(m.html, /als Pulver erhältlich/, 'with what the customer wrote in it');
+  assert.match(m.html, /kundin@example\.ch/, 'and who wrote it');
+  assert.doesNotMatch(m.text, /^From:[^]*\(no plain text in the original\)\s*$/,
+    'and the text part does not pretend there is nothing to read');
+});
+
+test('a message with both parts carries both', async () => {
+  env();
+  const s = spy();
+  await mod.forwardInbound(arrival({ html: '<p>Hallo</p>' }), s.deps);
+  assert.match(s.posted[0].text, /als Pulver erhältlich/);
+  assert.match(s.posted[0].html, /Hallo/);
+});
+
+test('a message with neither part says so rather than looking blank', async () => {
+  env();
+  const s = spy();
+  await mod.forwardInbound(arrival({ text: '', html: '' }), s.deps);
+  assert.equal(s.posted[0].html, undefined, 'no empty HTML part is invented');
+  assert.match(s.posted[0].text, /no body/i);
+});
+
+test('the sender shown in the HTML header is escaped', async () => {
+  env();
+  const s = spy();
+  await mod.forwardInbound(arrival({
+    from: '"<script>x</script>" <k@example.ch>', html: '<p>hi</p>',
+  }), s.deps);
+  assert.doesNotMatch(s.posted[0].html.split('<hr')[0], /<script>/,
+    'what the sender chose to call themselves cannot become markup in our header');
+});

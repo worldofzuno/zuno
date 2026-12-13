@@ -22,7 +22,7 @@
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { alarm, send, shopInbox } from './lib/mailer.mjs';
+import { alarm, send, shopInbox, esc } from './lib/mailer.mjs';
 
 /** How far out of step a delivery may be. Svix's own default. */
 const TOLERANCE_S = 5 * 60;
@@ -164,13 +164,33 @@ export async function forwardInbound(event, deps = {}) {
       + ` Open the message in Resend to get them.]`
     : '';
 
-  const r = await post({
+  /* Both parts are carried when both exist, and the HTML one matters more
+     than it looks: the first real message through here came from Outlook
+     with no plain-text part at all, and a forwarder that passes only text
+     delivered an empty mail that had technically worked. What the sender
+     calls themselves is escaped before it goes into our header line —
+     their display name is their choice, not ours, and it would otherwise
+     be markup in a mail we composed. The message's own body is not
+     escaped, because forwarding it is the whole point; it is the
+     recipient's mail client that renders it, as it would have done had it
+     arrived directly. */
+  const message = {
     to,
     replyTo: m.replyTo,
     subject: m.subject,
     text: `From: ${m.from}\nTo: info@worldofzuno.com\n\n`
-      + `${m.text || '(no plain text in the original)'}${note}`,
-  });
+      + `${m.text || (m.html ? '(this message was HTML only; see the formatted part)' : '(no body)')}`
+      + note,
+  };
+
+  if (m.html) {
+    message.html = `<p style="font:13px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#555;">`
+      + `From: ${esc(m.from)}<br>To: info@worldofzuno.com</p><hr>${m.html}`
+      + (note ? `<p style="font:13px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#555;">`
+        + `${esc(note.trim())}</p>` : '');
+  }
+
+  const r = await post(message);
 
   if (!r.sent) {
     await raise('inbound mail could not be forwarded',
