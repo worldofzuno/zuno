@@ -55,7 +55,7 @@ test('a customer writing to info@ reaches the inbox the shop reads', async () =>
   assert.equal(s.posted.length, 1);
   const m = s.posted[0];
   assert.equal(m.to, 'worldofzuno@gmail.com');
-  assert.equal(m.subject, 'Frage zum Kaffee');
+  assert.equal(m.subject, '[info@] Frage zum Kaffee');
   assert.match(m.text, /kundin@example\.ch/, 'the body says who wrote');
   assert.match(m.text, /als Pulver erhältlich/, 'and carries what they wrote');
   assert.equal(s.raised.length, 0, 'nothing to shout about');
@@ -115,7 +115,7 @@ test('other spellings of the same fields are read', async () => {
     data: { email: { sender: 'k@example.ch', subject: 'Hallo', text_body: 'Text hier' } },
   }, s.deps);
   assert.equal(out, 'forwarded');
-  assert.equal(s.posted[0].subject, 'Hallo');
+  assert.equal(s.posted[0].subject, '[info@] Hallo');
   assert.match(s.posted[0].text, /Text hier/);
 });
 
@@ -311,4 +311,83 @@ test('the ids are read out of the delivery as Resend writes them', () => {
             thread: { id: 'thr_x' } },
   });
   assert.deepEqual(m.ids, { inbox: 'inb_x', thread: 'thr_x', email: 'eml_x' });
+});
+
+/* ------------------------------------------ what should never leave --- */
+
+/* Found on 2026-12-28, two weeks after this went live: sixteen of the
+   twenty messages the address had received were phishing — American
+   Express and Square impersonations asking for a PIN and a mother's
+   maiden name — and Resend had correctly put every one of them in `spam`.
+   The forwarder passed them on regardless, because it never looked at the
+   folder. They arrived in the owner's inbox From: WORLDOFZUNO
+   <info@worldofzuno.com>, signed with the shop's own DKIM key, which is
+   precisely what stops a mail client treating them as the outside post
+   they are. Laundering phishing through the brand's own domain is worse
+   than not forwarding at all. */
+
+const spamArrival = (folder) => ({
+  type: 'inbox.email.received',
+  data: {
+    email: { from: 'all@info.net', subject: 'Your account has been placed on hold',
+             text: 'Update your account: https://mexloading.com/' },
+    inbox_id: 'inb_1', thread_id: 'thr_1', email_id: 'eml_1',
+    thread: { id: 'thr_1', folder },
+  },
+});
+
+test('what Resend calls spam is not passed on', async () => {
+  env();
+  const s = spy();
+  const out = await mod.forwardInbound(spamArrival('spam'), s.deps);
+  assert.equal(out, 'skipped-spam');
+  assert.equal(s.posted.length, 0, 'nothing leaves');
+  assert.equal(s.raised.length, 0, 'and spam is not an alarm');
+});
+
+test('trash is not passed on either', async () => {
+  env();
+  const s = spy();
+  assert.equal(await mod.forwardInbound(spamArrival('trash'), s.deps), 'skipped-spam');
+  assert.equal(s.posted.length, 0);
+});
+
+test('the inbox folder still goes through', async () => {
+  env();
+  const s = spy();
+  assert.equal(await mod.forwardInbound(spamArrival('inbox'), s.deps), 'forwarded');
+  assert.equal(s.posted.length, 1);
+});
+
+test('a delivery with no folder at all is still forwarded', async () => {
+  env();
+  const s = spy();
+  const out = await mod.forwardInbound(arrival(), s.deps);
+  assert.equal(out, 'forwarded', 'a missing folder must not silence the address');
+});
+
+test('the folder is read where Resend writes it', () => {
+  assert.equal(mod.inboundOf(spamArrival('spam')).folder, 'spam');
+  assert.equal(mod.inboundOf(spamArrival('inbox')).folder, 'inbox');
+  assert.equal(mod.inboundOf(arrival()).folder, null);
+});
+
+/* The shop's own post and forwarded outside post arrive from the same
+   address, signed by the same key. The subject is the one place a person
+   sees the difference before opening anything. */
+
+test('forwarded post is marked as forwarded in the subject', async () => {
+  env();
+  const s = spy();
+  await mod.forwardInbound(arrival(), s.deps);
+  assert.match(s.posted[0].subject, /^\[info@\] /);
+  assert.match(s.posted[0].subject, /Frage zum Kaffee/, 'and keeps what it said');
+});
+
+test('the body says the sender is from outside', async () => {
+  env();
+  const s = spy();
+  await mod.forwardInbound(arrival({ html: '<p>Hallo</p>' }), s.deps);
+  assert.match(s.posted[0].text, /outside|external/i);
+  assert.match(s.posted[0].html, /outside|external/i);
 });

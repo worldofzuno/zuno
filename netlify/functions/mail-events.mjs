@@ -118,7 +118,10 @@ export function inboundOf(event) {
     thread: d.thread_id || d.threadId || (d.thread && d.thread.id) || null,
     email: d.email_id || d.emailId || e.id || null,
   };
-  return { from, subject, text, html, replyTo, attachments, ids, keys: Object.keys(e) };
+  /* Resend has already judged this message. Reading its verdict is the
+     difference between a contact address and a phishing relay. */
+  const folder = (d.thread && d.thread.folder) || d.folder || null;
+  return { from, subject, text, html, replyTo, attachments, ids, folder, keys: Object.keys(e) };
 }
 
 /**
@@ -202,6 +205,20 @@ export async function forwardInbound(event, deps = {}) {
 
   const m = inboundOf(event);
 
+  /* Resend sorts the post before this runs, and for two weeks this code
+     ignored that: sixteen phishing messages it had filed under spam were
+     forwarded anyway, arriving at the owner's inbox from the shop's own
+     signed address — which is exactly what stops a mail client treating
+     them as outside post. Forwarding spam from a trusted domain is worse
+     than not forwarding it. It stays in Resend either way; nothing is
+     lost, it simply is not carried into a place where it looks safe.
+     A delivery with no folder at all is forwarded: a missing field must
+     never silence the address. */
+  if (m.folder === 'spam' || m.folder === 'trash') {
+    console.log(`[inbound:skipped-${m.folder}] ${m.from || 'unknown sender'}`);
+    return 'skipped-spam';
+  }
+
   if (!m.from) {
     await raise('inbound mail could not be read',
       `a message arrived at info@ but no sender could be found in it.`
@@ -248,18 +265,25 @@ export async function forwardInbound(event, deps = {}) {
      escaped, because forwarding it is the whole point; it is the
      recipient's mail client that renders it, as it would have done had it
      arrived directly. */
+  /* The shop's own post and forwarded outside post leave from the same
+     address and carry the same signature, so nothing in the envelope
+     tells them apart. The subject is where a person sees the difference
+     before opening anything. */
+  const WARN = 'Forwarded to you from info@worldofzuno.com.'
+    + ' The sender below is from outside ZUNO.';
+
   const message = {
     to,
     replyTo: m.replyTo,
-    subject: m.subject,
-    text: `From: ${m.from}\nTo: info@worldofzuno.com\n\n`
+    subject: `[info@] ${m.subject}`,
+    text: `${WARN}\n\nFrom: ${m.from}\nTo: info@worldofzuno.com\n\n`
       + `${m.text || (m.html ? '(this message was HTML only; see the formatted part)' : '(the body could not be read — open the message in Resend)')}`
       + note,
   };
 
   if (m.html) {
     message.html = `<p style="font:13px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#555;">`
-      + `From: ${esc(m.from)}<br>To: info@worldofzuno.com</p><hr>${m.html}`
+      + `${esc(WARN)}<br><br>From: ${esc(m.from)}<br>To: info@worldofzuno.com</p><hr>${m.html}`
       + (note ? `<p style="font:13px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#555;">`
         + `${esc(note.trim())}</p>` : '');
   }

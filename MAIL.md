@@ -315,3 +315,29 @@ that worked. **Once a real message has named the winner, that list should
 be cut down to it.**
 
 Attachments are not carried over; the body says how many were left behind.
+
+
+### Spam is not forwarded, and what is forwarded says so
+
+Two weeks after the forwarding went live, sixteen of the twenty messages
+`info@` had received were phishing — American Express and Square
+impersonations asking for a PIN and a mother's maiden name — and Resend
+had filed every one of them under `spam`. The forwarder passed them on
+anyway, because it never read `data.thread.folder`.
+
+That is worse than it sounds. A forwarded copy leaves from
+`info@worldofzuno.com` signed with the shop's own DKIM key, so it passes
+authentication and reaches the inbox rather than the spam folder, and it
+looks to the reader like post from ZUNO rather than post from a stranger.
+The forwarder was laundering phishing through the brand's own domain.
+
+So `spam` and `trash` are not forwarded. They stay in Resend, where they
+can be read if anyone wants them; nothing is lost. A delivery with **no**
+folder is still forwarded — a missing field must never silence the public
+contact address.
+
+What is forwarded is marked: the subject is prefixed `[info@]` and both
+bodies open with a line saying the sender is from outside ZUNO. The shop's
+own post and forwarded outside post come from the same address with the
+same signature, so the subject line is the only place a person sees the
+difference before opening anything.
