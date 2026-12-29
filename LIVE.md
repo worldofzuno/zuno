@@ -69,8 +69,8 @@ throughout — the shelf price is what is paid.
 
 | Name | metadata | Prices |
 | --- | --- | --- |
-| ZUNO Castano — 200 g | `sku=castano-200g`, `weight_g=200` | CHF 14.90 (default) · CHF 11.00 with `sku=castano-200g, tier=fnf` |
-| ZUNO Castano — 500 g | `sku=castano-500g`, `weight_g=500` | CHF 29.90 (default) · CHF 20.00 with `sku=castano-500g, tier=fnf` |
+| ZUNO Castano — 200 g | `sku=castano-200g`, `weight_g=200` | CHF 12.90 (default) · CHF 11.00 with `sku=castano-200g, tier=fnf` |
+| ZUNO Castano — 500 g | `sku=castano-500g`, `weight_g=500` | CHF 24.90 (default) · CHF 20.00 with `sku=castano-500g, tier=fnf` |
 
 Both description `Arabica 70% / Robusta 30%, roasted in Bern. Cappuccino and
 espresso.`, both `url=https://worldofzuno.com/#product`.
@@ -213,8 +213,8 @@ the next deploy.
 | | |
 | --- | --- |
 | `STRIPE_SECRET_KEY` | `rk_live_…`, from the Dashboard — see below |
-| `STRIPE_PRICE_CASTANO_200G` | `price_1UiCZ5CX36OCH36s4Xv8RpWG` |
-| `STRIPE_PRICE_CASTANO_500G` | `price_1UiCZ9CX36OCH36s8jjP6Oq5` |
+| `STRIPE_PRICE_CASTANO_200G` | `price_1Urx4wCX36OCH36sgftTqZBT` |
+| `STRIPE_PRICE_CASTANO_500G` | `price_1Urx5CCX36OCH36sYxmkmh60` |
 | `STRIPE_PRICE_FNF_CASTANO_200G` | `price_1UiCZ5CX36OCH36sbpoUXsW5` |
 | `STRIPE_PRICE_FNF_CASTANO_500G` | `price_1UiCZ9CX36OCH36sAD3dN0yl` |
 | `STRIPE_PRICE_GIFT_25` | `price_1UiCZ5CX36OCH36siFVbaUI9` |

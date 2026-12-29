@@ -1,5 +1,11 @@
 # Stripe Integration — Remaining Steps
 
+> **Prices changed on 2026-12-29.** The shelf is now CHF 12.90 and CHF 24.90;
+> Family & Friends stayed at CHF 11.00 and CHF 20.00. Every figure below is
+> from the sandbox work that preceded the live switch and is kept as the
+> record of what was actually verified then, at CHF 14.90 and CHF 29.90.
+> For what is live today, read LIVE.md.
+
 This file is the single source of truth for what is still outstanding on the
 ZUNO Stripe integration. Everything described as done has been verified
 against the live Stripe API in sandbox mode, not just against the tests.

@@ -30,9 +30,9 @@ const SESSION = {
   livemode: false,
   payment_status: 'paid',
   currency: 'chf',
-  amount_subtotal: 4480,
-  amount_total: 4508,   // 4480 - 672 discount + 700 shipping
-  total_details: { amount_discount: 672, amount_shipping: 700, amount_tax: 0 },
+  amount_subtotal: 3780,
+  amount_total: 3913,   // 3780 - 567 discount + 700 shipping
+  total_details: { amount_discount: 567, amount_shipping: 700, amount_tax: 0 },
   metadata: {
     lines: '[["castano-200g",1,"Whole Beans"],["castano-500g",1,"Pre-Ground"]]',
     shipping_threshold: 'before',
@@ -49,13 +49,13 @@ const SESSION = {
       {
         description: 'ZUNO Castano — 200 g',
         quantity: 1,
-        amount_total: 1490,
+        amount_total: 1290,
         price: { product: { name: 'ZUNO Castano — 200 g', metadata: { sku: 'castano-200g' } } },
       },
       {
         description: 'ZUNO Castano — 500 g',
         quantity: 1,
-        amount_total: 2990,
+        amount_total: 2490,
         price: { product: { name: 'ZUNO Castano — 500 g', metadata: { sku: 'castano-500g' } } },
       },
     ],
@@ -91,7 +91,7 @@ test('a forged signature is refused', async () => {
 test('a body altered after signing is refused', async () => {
   const body = eventBody('checkout.session.completed');
   const header = signed(body);
-  const tampered = body.replace('4508', '1');
+  const tampered = body.replace('3913', '1');
   assert.notEqual(tampered, body);
   const res = await post(tampered, header);
   assert.equal(res.status, 400);
@@ -115,9 +115,9 @@ test('the order carries what is needed to pack the parcel', () => {
   const o = orderFrom(SESSION);
   assert.equal(o.paid, true);
   assert.equal(o.currency, 'CHF');
-  assert.equal(o.total, '45.08');
-  assert.equal(o.subtotal, '44.80');
-  assert.equal(o.discount, '6.72');
+  assert.equal(o.total, '39.13');
+  assert.equal(o.subtotal, '37.80');
+  assert.equal(o.discount, '5.67');
   assert.equal(o.shipping, '7.00');
   assert.equal(o.email, 'kundin@example.ch');
   assert.equal(o.address.postal_code, '3000');
@@ -135,7 +135,7 @@ test('the grind survives, because it is not in the price', () => {
 
 test('malformed metadata loses the grind, never the order', () => {
   const o = orderFrom({ ...SESSION, metadata: { lines: 'not json' } });
-  assert.equal(o.total, '45.08');
+  assert.equal(o.total, '39.13');
   assert.equal(o.items.length, 2);
   assert.equal(o.items[0].grind, null);
 });
@@ -223,7 +223,7 @@ test('a paid session is read back in full and recorded', async () => {
   assert.deepEqual(s.calls[0].opts, { expand: ['line_items.data.price.product'] });
   const rec = lines.find((l) => l.startsWith('[order:paid]'));
   assert.ok(rec, 'the order must reach the log even with no endpoint configured');
-  assert.ok(rec.includes('CHF 45.08'));
+  assert.ok(rec.includes('CHF 39.13'));
   assert.ok(rec.includes('Pre-Ground'));
   assert.ok(rec.includes('3000'));
 });
@@ -282,7 +282,7 @@ test('a configured endpoint receives the order as JSON', async () => {
   assert.equal(sent[0].url, 'https://example.test/orders');
   const body = JSON.parse(sent[0].init.body);
   assert.equal(body.kind, 'paid');
-  assert.equal(body.order.total, '45.08');
+  assert.equal(body.order.total, '39.13');
   assert.equal(body.order.items[1].grind, 'Pre-Ground');
 });
 
@@ -468,7 +468,7 @@ test('the order mail says what was bought and what it cost', () => {
   const text = mod.orderMailText(o);
   assert.ok(text.includes('ZUNO Castano — 200 g'));
   assert.ok(text.includes('Pre-Ground'));
-  assert.ok(text.includes('CHF 45.08'));
+  assert.ok(text.includes('CHF 39.13'));
   assert.ok(text.includes('Musterweg 1'));
   assert.ok(text.includes('3000 Bern'));
 });
@@ -525,11 +525,11 @@ test('a validly signed request is accepted end to end', async () => {
 
 const ORDER = {
   session: 'cs_test_abcdefghij1234567890',
-  currency: 'CHF', total: '61.90', shipping: '7.00', discount: '0.00',
+  currency: 'CHF', total: '56.90', shipping: '7.00', discount: '0.00',
   name: 'Davide Felice', email: 'kundin@example.ch',
   address: { line1: '30 Waldhoeheweg', line2: null, postal_code: '3013', city: 'Bern', country: 'CH' },
   items: [
-    { name: 'ZUNO Castano — 500 g', grind: 'Pre-Ground', qty: 1, amount: '29.90' },
+    { name: 'ZUNO Castano — 500 g', grind: 'Pre-Ground', qty: 1, amount: '24.90' },
     { name: 'ZUNO Gift Card', grind: null, qty: 1, amount: '25.00' },
   ],
   giftCards: [{ code: 'ZG-H3AJ-U23E-96EH', amount: 2500 }],
@@ -538,7 +538,7 @@ const ORDER = {
 
 test('the order mail carries the figures and the codes', () => {
   const html = mod.orderMailHtml(ORDER);
-  for (const needle of ['J1234567890'.slice(-8).toUpperCase(), 'CHF 61.90', 'CHF 29.90',
+  for (const needle of ['J1234567890'.slice(-8).toUpperCase(), 'CHF 56.90', 'CHF 24.90',
     'Pre-Ground', 'ZG-H3AJ-U23E-96EH', '3013 Bern', 'Shipping']) {
     assert.ok(html.includes(needle), `the mail should say ${needle}`);
   }
@@ -958,14 +958,14 @@ test('a part refund does not block the refund that completes it', async () => {
 test('an order paid partly by gift card reads as a sum that works out', () => {
   const order = mod.orderFrom({
     id: 'cs_test_RECEIPT1', livemode: false, payment_status: 'paid', currency: 'chf',
-    amount_subtotal: 2990, amount_total: 1690,
+    amount_subtotal: 2490, amount_total: 1190,
     total_details: { amount_discount: 2000, amount_shipping: 700, amount_tax: 0 },
     customer_details: { email: 'kundin@example.ch' },
     metadata: { lines: '[["castano-500g",1,"Whole Beans"]]' },
     line_items: {
       data: [{
         description: 'ZUNO Castano — 500 g', quantity: 1,
-        amount_subtotal: 2990, amount_discount: 2000, amount_total: 990,
+        amount_subtotal: 2490, amount_discount: 2000, amount_total: 490,
         price: { product: { name: 'ZUNO Castano — 500 g', metadata: { sku: 'castano-500g' } } },
       }],
     },
@@ -975,42 +975,48 @@ test('an order paid partly by gift card reads as a sum that works out', () => {
   const text = mod.orderMailText(order);
 
   /* The bag at what it costs, not at what was left to pay for it. */
-  assert.match(text, /1 x ZUNO Castano — 500 g.*CHF 29\.90/);
+  assert.match(text, /1 x ZUNO Castano — 500 g.*CHF 24\.90/);
   /* Named once. */
   assert.equal((text.match(/-CHF 20\.00/g) || []).length, 1, 'the twenty francs appear once');
   assert.equal(/^\s*Discount/m.test(text), false, 'and not a second time as "Discount"');
   assert.match(text, /Gift card ZG-TEST-TEST-TEST/);
   assert.match(text, /Shipping\s+CHF 7\.00/);
-  assert.match(text, /Total\s+CHF 16\.90/);
+  assert.match(text, /Total\s+CHF 11\.90/);
 
-  /* 29.90 - 20.00 + 7.00 = 16.90 */
-  const n = (re) => Number((text.match(re) || [])[1]);
+  /* 24.90 - 20.00 + 7.00 = 11.90, counted in rappen.
+
+     The francs are read off the mail as decimals, and decimals are not
+     what the arithmetic may be done in: 24.9 - 20 + 7 is
+     11.899999999999999 in IEEE 754, not 11.9. The old figures happened to
+     land on an exact sum and hid that; these do not. Money is compared as
+     whole rappen, which is what it is. */
+  const n = (re) => Math.round(Number((text.match(re) || [])[1]) * 100);
   const item = n(/500 g.*?CHF (\d+\.\d\d)/);
   const gift = n(/Gift card .*?-CHF (\d+\.\d\d)/);
   const post = n(/Shipping\s+CHF (\d+\.\d\d)/);
   const total = n(/Total\s+CHF (\d+\.\d\d)/);
-  assert.equal(item - gift + post, total, `${item} - ${gift} + ${post} should be ${total}`);
+  assert.equal(item - gift + post, total, `${item} - ${gift} + ${post} should be ${total} rappen`);
 });
 
 /* A promotion code with no gift card keeps its own line. */
 test('a discount on its own is still shown', () => {
   const order = mod.orderFrom({
     id: 'cs_test_RECEIPT2', livemode: false, payment_status: 'paid', currency: 'chf',
-    amount_subtotal: 2990, amount_total: 3241,
+    amount_subtotal: 2490, amount_total: 2741,
     total_details: { amount_discount: 449, amount_shipping: 700, amount_tax: 0 },
     customer_details: { email: 'kundin@example.ch' },
     metadata: { lines: '[["castano-500g",1,"Whole Beans"]]' },
     line_items: {
       data: [{
         description: 'ZUNO Castano — 500 g', quantity: 1,
-        amount_subtotal: 2990, amount_discount: 449, amount_total: 2541,
+        amount_subtotal: 2490, amount_discount: 449, amount_total: 2041,
         price: { product: { name: 'ZUNO Castano — 500 g', metadata: { sku: 'castano-500g' } } },
       }],
     },
   });
   const text = mod.orderMailText(order);
   assert.match(text, /Discount\s+-CHF 4\.49/);
-  assert.match(text, /500 g.*CHF 29\.90/);
+  assert.match(text, /500 g.*CHF 24\.90/);
 });
 
 /* --------------------------------------------------------- a dispute --- */

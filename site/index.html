@@ -110,7 +110,7 @@
           "name": "ZUNO Castano — 200 g",
           "sku": "castano-200g",
           "url": "https://worldofzuno.com/#product",
-          "price": "14.90",
+          "price": "12.90",
           "priceCurrency": "CHF",
           "availability": "https://schema.org/InStock",
           "itemCondition": "https://schema.org/NewCondition",
@@ -123,7 +123,7 @@
           "name": "ZUNO Castano — 500 g",
           "sku": "castano-500g",
           "url": "https://worldofzuno.com/#product",
-          "price": "29.90",
+          "price": "24.90",
           "priceCurrency": "CHF",
           "availability": "https://schema.org/InStock",
           "itemCondition": "https://schema.org/NewCondition",
@@ -1204,12 +1204,12 @@ html:not(.js) .page:target { display: block; }
       </dl>
 
       <div class="buy" data-reveal>
-        <p class="price"><span id="price">CHF 14.90</span><small>incl. VAT</small></p>
+        <p class="price"><span id="price">CHF 12.90</span><small>incl. VAT</small></p>
 
         <span class="field-label" id="sizeLabel">Size</span>
         <div class="option-row" id="sizeRow" role="group" aria-labelledby="sizeLabel">
-          <button class="option" type="button" aria-pressed="true" data-size="200g" data-price="14.90">200g</button>
-          <button class="option" type="button" aria-pressed="false" data-size="500g" data-price="29.90">500g</button>
+          <button class="option" type="button" aria-pressed="true" data-size="200g" data-price="12.90">200g</button>
+          <button class="option" type="button" aria-pressed="false" data-size="500g" data-price="24.90">500g</button>
         </div>
 
         <span class="field-label" id="grindLabel">Coffee Type</span>
@@ -1896,7 +1896,7 @@ html:not(.js) .page:target { display: block; }
   });
 
   /* ---------- configurator ---------- */
-  var size = '200g', grind = 'Whole Beans', price = 14.90;
+  var size = '200g', grind = 'Whole Beans', price = 12.90;
   var priceEl = document.getElementById('price');
 
   function group(row, cb) {
@@ -2073,7 +2073,7 @@ html:not(.js) .page:target { display: block; }
         return {
           size: i && i.size === '500g' ? '500g' : '200g',
           grind: i && i.grind === 'Pre-Ground' ? 'Pre-Ground' : 'Whole Beans',
-          price: i && i.size === '500g' ? 29.90 : 14.90,
+          price: i && i.size === '500g' ? 24.90 : 12.90,
           qty: qty
         };
       }).filter(Boolean);

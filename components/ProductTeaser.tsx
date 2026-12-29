@@ -26,7 +26,7 @@ export default function ProductTeaser() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <ButtonLink href="/shop">Shop Castano</ButtonLink>
-            <span className="text-sm text-beige/40">From CHF 14.90</span>
+            <span className="text-sm text-beige/40">From CHF 12.90</span>
           </div>
         </RevealOnScroll>
       </div>
