@@ -49,7 +49,7 @@ import * as stock from './lib/stock.mjs';
  * The ids come from the environment rather than from here, because test and
  * live mode have different ones and the same file has to serve both. See
  * .env.example for the sandbox values. Every price is CHF with tax_behavior
- * "inclusive", which Stripe will not let us change later — CHF 14.90 is what
+ * "inclusive", which Stripe will not let us change later — CHF 12.90 is what
  * the shelf says, tax and all.
  */
 const CATALOGUE = () => ({
@@ -291,7 +291,7 @@ export function sessionParams(lines, subtotal, origin, opts = {}) {
       : { price: priceIdFor(l, fnfCode), quantity: l.qty })),
     billing_address_collection: 'auto',
     phone_number_collection: { enabled: false },
-    /* The prices carry tax_behavior "inclusive" — CHF 14.90 is what the shelf
+    /* The prices carry tax_behavior "inclusive" — CHF 12.90 is what the shelf
        says, VAT and all — so Stripe must not add tax on top. */
     automatic_tax: { enabled: false },
     /* Every amount in this shop is whole rappen of CHF: the gift card

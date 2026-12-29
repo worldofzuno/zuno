@@ -2,8 +2,8 @@
  * Family & Friends codes.
  *
  * A F&F code does not discount the cart — it swaps the Stripe Price the line
- * item points at. The two sizes are reduced by different amounts (14.90 ->
- * 11.00 is -26.17%, 29.90 -> 20.00 is -33.11%), and no single coupon can do
+ * item points at. The two sizes are reduced by different amounts (12.90 ->
+ * 11.00 is -14.73%, 24.90 -> 20.00 is -19.68%), and no single coupon can do
  * that: a Checkout Session takes at most one discount ("Currently, only up to
  * one may be specified"), a promotion code points at exactly one coupon, and
  * `coupon.applies_to` restricts by product, not by price. So the special

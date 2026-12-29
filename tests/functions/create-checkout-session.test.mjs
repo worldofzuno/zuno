@@ -30,8 +30,8 @@ const { useMemoryStore } = await import('../../netlify/functions/lib/store.mjs')
 const gc = await import('../../netlify/functions/lib/giftcard.mjs');
 
 const PRICES = {
-  price_test_200: { id: 'price_test_200', unit_amount: 1490, currency: 'chf' },
-  price_test_500: { id: 'price_test_500', unit_amount: 2990, currency: 'chf' },
+  price_test_200: { id: 'price_test_200', unit_amount: 1290, currency: 'chf' },
+  price_test_500: { id: 'price_test_500', unit_amount: 2490, currency: 'chf' },
 };
 
 /* The Family & Friends amounts, as they exist in Stripe. */
@@ -42,8 +42,8 @@ const FNF_PRICES = {
 
 /* Everything the API would return, for the tests that run `build`. */
 const ALL_PRICES = {
-  price_test_200: { id: 'price_test_200', unit_amount: 1490, currency: 'chf', product: 'prod_200' },
-  price_test_500: { id: 'price_test_500', unit_amount: 2990, currency: 'chf', product: 'prod_500' },
+  price_test_200: { id: 'price_test_200', unit_amount: 1290, currency: 'chf', product: 'prod_200' },
+  price_test_500: { id: 'price_test_500', unit_amount: 2490, currency: 'chf', product: 'prod_500' },
   price_fnf_200: { id: 'price_fnf_200', unit_amount: 1100, currency: 'chf', product: 'prod_200' },
   price_fnf_500: { id: 'price_fnf_500', unit_amount: 2000, currency: 'chf', product: 'prod_500' },
   price_gift_25: { id: 'price_gift_25', unit_amount: 2500, currency: 'chf', product: 'prod_gift' },
@@ -74,7 +74,7 @@ const ORIGIN = 'https://worldofzuno.com';
 
 test('the promotion code field is Stripe\'s own', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com');
   assert.equal(p.allow_promotion_codes, true);
   // nothing in here may look like a discount this code worked out
   const blob = JSON.stringify(p);
@@ -85,7 +85,7 @@ test('the promotion code field is Stripe\'s own', () => {
 
 test('line items carry a catalogue price id and a quantity, and nothing else', () => {
   const lines = parseCart({ items: [{ sku: 'castano-500g', qty: 3, grind: 'Pre-Ground' }] });
-  const p = sessionParams(lines, 8970, 'https://worldofzuno.com');
+  const p = sessionParams(lines, 7470, 'https://worldofzuno.com');
   assert.deepEqual(p.line_items, [{ price: 'price_test_500', quantity: 3 }]);
 });
 
@@ -94,8 +94,8 @@ test('an amount sent by the client for a product is ignored entirely', () => {
     items: [{ sku: 'castano-200g', qty: 2, price: 0.01, unit_amount: 1, amount_total: 1, amount: 1 }],
   });
   assert.deepEqual(lines, [{ sku: 'castano-200g', qty: 2, grind: 'Whole Beans', amount: null }]);
-  assert.equal(subtotalRappen(lines, PRICES), 2980);
-  const p = sessionParams(lines, 2980, 'https://worldofzuno.com');
+  assert.equal(subtotalRappen(lines, PRICES), 2580);
+  const p = sessionParams(lines, 2580, 'https://worldofzuno.com');
   assert.ok(!JSON.stringify(p).includes('0.01'));
 });
 
@@ -149,7 +149,7 @@ test('free shipping turns on exactly at CHF 45.00', () => {
 test('a price in the wrong currency or shape is refused', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
   assert.throws(() => subtotalRappen(lines, {
-    price_test_200: { unit_amount: 1490, currency: 'eur' },
+    price_test_200: { unit_amount: 1290, currency: 'eur' },
   }), /not in CHF/);
   assert.throws(() => subtotalRappen(lines, {
     price_test_200: { currency: 'chf' },
@@ -158,7 +158,7 @@ test('a price in the wrong currency or shape is refused', () => {
 
 test('the return pages are this site, not a caller-supplied url', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com');
   assert.ok(p.success_url.startsWith('https://worldofzuno.com/'));
   assert.ok(p.cancel_url.startsWith('https://worldofzuno.com/'));
   assert.ok(p.success_url.includes('{CHECKOUT_SESSION_ID}'));
@@ -166,7 +166,7 @@ test('the return pages are this site, not a caller-supplied url', () => {
 
 test('delivery is limited to Switzerland and Liechtenstein', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com');
   assert.deepEqual(p.shipping_address_collection.allowed_countries, ['CH', 'LI']);
 });
 
@@ -179,7 +179,7 @@ test('the grind reaches the person packing the order', () => {
 
 test('the parameters Checkout Studio fixed are the ones sent', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com');
   assert.equal(p.ui_mode, 'hosted_page');          // stripe@22, so not the pre-21 'hosted'
   assert.equal(p.mode, 'payment');
   assert.equal(p.billing_address_collection, 'auto');
@@ -223,7 +223,7 @@ test('a Family & Friends line points at the special price, not the regular one',
   const lines = parseCart({
     items: [{ sku: 'castano-200g', qty: 1 }, { sku: 'castano-500g', qty: 1 }],
   });
-  const p = sessionParams(lines, 4480, 'https://worldofzuno.com', 'FAMILY26');
+  const p = sessionParams(lines, 3780, 'https://worldofzuno.com', 'FAMILY26');
   assert.deepEqual(p.line_items, [
     { price: 'price_fnf_200', quantity: 1 },
     { price: 'price_fnf_500', quantity: 1 },
@@ -238,28 +238,28 @@ test('both sizes reach exactly CHF 11.00 and CHF 20.00', () => {
   assert.equal(subtotalRappen(two, FNF_PRICES, cat), 2000);
   // and the two reductions really are different, which is why one coupon
   // could never have produced both
-  assert.equal(1490 - 1100, 390);
-  assert.equal(2990 - 2000, 990);
+  assert.equal(1290 - 1100, 190);
+  assert.equal(2490 - 2000, 490);
 });
 
 test('quantities multiply the special price, not the regular one', () => {
   const lines = parseCart({ items: [{ sku: 'castano-500g', qty: 3 }] });
   assert.equal(subtotalRappen(lines, FNF_PRICES, FNF_CATALOGUE()), 6000);
-  assert.equal(subtotalRappen(lines, PRICES), 8970);
+  assert.equal(subtotalRappen(lines, PRICES), 7470);
 });
 
 test('a public promotion code cannot land on top of a Family & Friends price', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  assert.equal(sessionParams(lines, 1490, 'https://worldofzuno.com').allow_promotion_codes, true);
+  assert.equal(sessionParams(lines, 1290, 'https://worldofzuno.com').allow_promotion_codes, true);
   assert.equal(
-    sessionParams(lines, 1490, 'https://worldofzuno.com', 'FAMILY26').allow_promotion_codes,
+    sessionParams(lines, 1290, 'https://worldofzuno.com', 'FAMILY26').allow_promotion_codes,
     false
   );
 });
 
 test('the code is recorded where the redemption count can find it', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com', 'FAMILY26');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com', 'FAMILY26');
   assert.equal(p.metadata.fnf_code, 'FAMILY26');
   // Checkout Sessions cannot be searched by metadata; PaymentIntents can
   assert.equal(p.payment_intent_data.metadata.fnf_code, 'FAMILY26');
@@ -267,23 +267,23 @@ test('the code is recorded where the redemption count can find it', () => {
 
 test('a regular cart carries no trace of the Family & Friends mechanism', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com');
   assert.equal('fnf_code' in p.metadata, false);
   assert.equal('payment_intent_data' in p, false);
   assert.deepEqual(p.line_items, [{ price: 'price_test_200', quantity: 1 }]);
 });
 
 test('a voucher code carries free shipping, however small the cart', () => {
-  /* One 200 g bag: CHF 14.90 regular, CHF 11.00 with the code — nowhere near
+  /* One 200 g bag: CHF 12.90 regular, CHF 11.00 with the code — nowhere near
      the CHF 45 threshold, and postage is waived anyway. */
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, 'https://worldofzuno.com', 'FAMILY26');
+  const p = sessionParams(lines, 1290, 'https://worldofzuno.com', 'FAMILY26');
   const rate = p.shipping_options[0].shipping_rate_data;
   assert.equal(rate.fixed_amount.amount, 0);
   assert.equal(rate.display_name, 'Free shipping');
   // without the code the same cart pays postage
   assert.equal(
-    sessionParams(lines, 1490, 'https://worldofzuno.com')
+    sessionParams(lines, 1290, 'https://worldofzuno.com')
       .shipping_options[0].shipping_rate_data.fixed_amount.amount,
     700
   );
@@ -351,8 +351,8 @@ test('only coffee goes in a parcel', () => {
   assert.equal(hasPhysical(both), true);
   assert.equal(hasPhysical(parseCart({ items: [{ sku: 'gift-50', qty: 1 }] })), false);
   // the gift card must not drag the cart over the free-shipping threshold
-  assert.equal(subtotalRappen(both, ALL_PRICES), 6490);
-  assert.equal(physicalSubtotal(both, ALL_PRICES), 1490);
+  assert.equal(subtotalRappen(both, ALL_PRICES), 6290);
+  assert.equal(physicalSubtotal(both, ALL_PRICES), 1290);
 });
 
 test('a cart with nothing to post asks for no address and offers no postage', () => {
@@ -364,7 +364,7 @@ test('a cart with nothing to post asks for no address and offers no postage', ()
 
 test('a voucher code does not reduce a gift card', () => {
   const lines = parseCart({ items: [{ sku: 'gift-50', qty: 1 }, { sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, ORIGIN, { fnfCode: 'FAMILY26' });
+  const p = sessionParams(lines, 1290, ORIGIN, { fnfCode: 'FAMILY26' });
   assert.deepEqual(p.line_items, [
     { price: 'price_gift_50', quantity: 1 },
     { price: 'price_fnf_200', quantity: 1 },
@@ -397,11 +397,11 @@ test('a gift card pays for the coffee and holds exactly that much', async () => 
 
   assert.equal(r.status, 200);
   const [coupon] = s.made.coupons;
-  assert.equal(coupon.amount_off, 1490, 'the whole coffee, since the card covers it');
+  assert.equal(coupon.amount_off, 1290, 'the whole coffee, since the card covers it');
   assert.equal(coupon.currency, 'chf');
   assert.equal(coupon.max_redemptions, 1);
   assert.deepEqual(coupon.applies_to, { products: ['prod_200'] });
-  assert.equal(gc.available(await gc.load(card.code)), 3000 - 1490);
+  assert.equal(gc.available(await gc.load(card.code)), 3000 - 1290);
 });
 
 test('a card smaller than the bill pays what it can', async () => {
@@ -421,7 +421,7 @@ test('the coupon is restricted to the coffee on the order, never the gift card',
   }, ORIGIN);
   const [coupon] = s.made.coupons;
   assert.deepEqual(coupon.applies_to, { products: ['prod_200'] });
-  assert.equal(coupon.amount_off, 1490, 'the coffee only — credit must not buy credit');
+  assert.equal(coupon.amount_off, 1290, 'the coffee only — credit must not buy credit');
 });
 
 test('a gift card cannot pay for a gift card', async () => {
@@ -465,7 +465,7 @@ test('the session carries what the webhook needs to settle the hold', async () =
   await build(s, { items: [{ sku: 'castano-200g', qty: 1 }], gift: card.code }, ORIGIN);
   const { metadata } = s.made.sessions[0];
   assert.equal(metadata.gift_code, card.code);
-  assert.equal(metadata.gift_hold, '1490');
+  assert.equal(metadata.gift_hold, '1290');
   assert.ok(metadata.gift_ref, 'without a reference the hold cannot be found again');
 });
 
@@ -625,7 +625,7 @@ test('every session parameter is one this Stripe SDK declares', () => {
   assert.ok(declared.size > 20, 'could not read the SDK parameter list');
 
   const params = sessionParams(
-    [{ sku: 'castano-200g', qty: 1, grind: 'Whole Beans' }], 1490, ORIGIN, { fnfCode: 'FAMILY26' }
+    [{ sku: 'castano-200g', qty: 1, grind: 'Whole Beans' }], 1290, ORIGIN, { fnfCode: 'FAMILY26' }
   );
   const unknown = Object.keys(params).filter((k) => !declared.has(k));
   assert.deepEqual(unknown, [], `Stripe would refuse: ${unknown.join(', ')}`);
@@ -649,33 +649,33 @@ test('the checkout client does not pin a version older than its parameters', () 
 /* ------------------------------------------- Stripe's smallest charge ---
 
    Stripe will not take less than CHF 0.50. A gift card a few rappen short
-   of the cart used to produce exactly that: 59.80 of coffee with free
-   postage, a 59.50 card, and Stripe asked for 0.30 — which it refuses, so
+   of the cart used to produce exactly that: 49.80 of coffee with free
+   postage, a 49.50 card, and Stripe asked for 0.30 — which it refuses, so
    the customer could not pay at all while their balance and the bags sat
    reserved. The credit is trimmed instead, and the rappen stay on the
    card. */
 
 test('the credit asked for never leaves an amount Stripe cannot charge', () => {
   const { creditToAsk } = cs;
-  /* 59.80 payable, a 59.50 card, no postage: ask for 59.30 so 0.50 is left */
-  assert.equal(creditToAsk(5980, 5950, 0), 5930);
+  /* 49.80 payable, a 49.50 card, no postage: ask for 49.30 so 0.50 is left */
+  assert.equal(creditToAsk(4980, 4950, 0), 4930);
   /* a card that covers everything still covers everything */
-  assert.equal(creditToAsk(5980, 10000, 0), 5980);
+  assert.equal(creditToAsk(4980, 10000, 0), 4980);
   assert.equal(creditToAsk(1100, 5000, 0), 1100);
   /* postage is the rest of the bill, so it keeps the total chargeable */
-  assert.equal(creditToAsk(1490, 1450, 700), 1450);
+  assert.equal(creditToAsk(1290, 1250, 700), 1250);
   /* comfortably short of the cart: nothing to trim */
   assert.equal(creditToAsk(1100, 20, 0), 20);
   /* exactly 50 rappen short is already fine */
-  assert.equal(creditToAsk(5980, 5930, 0), 5930);
+  assert.equal(creditToAsk(4980, 4930, 0), 4930);
   /* and 49 is not */
-  assert.equal(creditToAsk(5980, 5931, 0), 5930);
+  assert.equal(creditToAsk(4980, 4931, 0), 4930);
 });
 
 test('a card a few rappen short still gets the customer through the till', async () => {
   const stripe = fakeStripe();
   useMemoryStore();
-  const card = await gc.issue({ amount: 5950, issuedFor: 'cs_elsewhere' });
+  const card = await gc.issue({ amount: 4950, issuedFor: 'cs_elsewhere' });
 
   const r = await build(stripe, { items: [{ sku: 'castano-500g', qty: 2 }], gift: card.code }, ORIGIN);
   assert.equal(r.status, 200);
@@ -683,9 +683,9 @@ test('a card a few rappen short still gets the customer through the till', async
   const coupon = stripe.made.coupons[0];
   const session = stripe.made.sessions[0];
   const postage = session.shipping_options[0].shipping_rate_data.fixed_amount.amount;
-  assert.equal(postage, 0, '59.80 is over the free-postage threshold');
-  assert.equal(coupon.amount_off, 5930, 'trimmed by 20 rappen');
-  assert.equal(5980 - coupon.amount_off + postage, 50, 'Stripe is asked for its minimum, not 0.30');
+  assert.equal(postage, 0, '49.80 is over the free-postage threshold');
+  assert.equal(coupon.amount_off, 4930, 'trimmed by 20 rappen');
+  assert.equal(4980 - coupon.amount_off + postage, 50, 'Stripe is asked for its minimum, not 0.30');
 
   /* and the 20 rappen are still the customer's */
   assert.equal(gc.available(await gc.load(card.code)), 20);
@@ -700,7 +700,7 @@ test('a card that covers the lot is allowed to cover the lot', async () => {
   assert.equal(r.status, 200);
   const coupon = stripe.made.coupons[0];
   const session = stripe.made.sessions[0];
-  assert.equal(coupon.amount_off, 5980);
+  assert.equal(coupon.amount_off, 4980);
   assert.equal(session.shipping_options[0].shipping_rate_data.fixed_amount.amount, 0);
   /* nothing left to charge, which lib/session.mjs now knows how to read */
 });
@@ -749,6 +749,6 @@ test('guessing codes at the checkout is limited too', async () => {
 
 test('a session is always in francs', () => {
   const lines = parseCart({ items: [{ sku: 'castano-200g', qty: 1 }] });
-  const p = sessionParams(lines, 1490, ORIGIN);
+  const p = sessionParams(lines, 1290, ORIGIN);
   assert.deepEqual(p.adaptive_pricing, { enabled: false });
 });

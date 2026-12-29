@@ -74,16 +74,16 @@ test.describe('the shop', () => {
   test('a bag goes in the cart and the sums are the ones on the page', async ({ page }) => {
     await page.goto('/');
 
-    /* 200 g is selected to begin with; the shelf price is CHF 14.90 and
+    /* 200 g is selected to begin with; the shelf price is CHF 12.90 and
        that is under the CHF 45 that makes postage free. */
     await page.locator('#addBtn').click();
     await expect(page.locator('#badge')).toHaveText('1');
 
     await page.locator('#cartBtn').click();
     const summary = page.locator('#summary');
-    await expect(summary).toContainText('CHF 14.90');
+    await expect(summary).toContainText('CHF 12.90');
     await expect(summary).toContainText('CHF 7.00');
-    await expect(summary.locator('.row.total')).toContainText('CHF 21.90');
+    await expect(summary.locator('.row.total')).toContainText('CHF 19.90');
 
     /* Four bags clears the threshold, and the postage line has to say so
        rather than quietly staying at seven francs. */
@@ -93,7 +93,7 @@ test.describe('the shop', () => {
     await more.click();
     await expect(page.locator('#badge')).toHaveText('4');
     await expect(summary).toContainText('Free');
-    await expect(summary.locator('.row.total')).toContainText('CHF 59.60');
+    await expect(summary.locator('.row.total')).toContainText('CHF 51.60');
   });
 
   test('the voucher code is answered by the server, not by the page', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('the shop', () => {
     await page.locator('#codeInput').fill('NOT-A-CODE');
     await page.locator('#codeBtn').click();
     await expect(page.locator('#codeMsg')).toBeVisible();
-    await expect(page.locator('#summary')).toContainText('CHF 14.90');
+    await expect(page.locator('#summary')).toContainText('CHF 12.90');
 
     /* The real one. The reduced prices exist only on the server, so a
        cart that showed the lower figure before the answer came back would
@@ -115,7 +115,7 @@ test.describe('the shop', () => {
     await expect(page.locator('#summary')).toContainText('CHF 11.00');
     /* The shelf price stays on the subtotal line, so the reduction is
        something you can see rather than a number that silently changed. */
-    await expect(page.locator('#summary')).toContainText('CHF 14.90');
+    await expect(page.locator('#summary')).toContainText('CHF 12.90');
   });
 
   test('one way in at a time: sign in, create, forgotten', async ({ page }) => {
