@@ -75,9 +75,21 @@ throughout — the shelf price is what is paid.
 Both description `Arabica 70% / Robusta 30%, roasted in Bern. Cappuccino and
 espresso.`, both `url=https://worldofzuno.com/#product`.
 
+**The shelf changed on 2026-12-29**, from CHF 14.90 and CHF 29.90. A Price
+cannot be edited in Stripe, so these are new objects and the products were
+pointed at them; the two old ones are deactivated and carry a `note` saying
+which price replaced them. Family & Friends was deliberately left at CHF
+11.00 and CHF 20.00, so the tier is now 15% and 20% off instead of 26% and
+33%. Two further prices were deactivated in the same pass: the orphans of
+the duplicate products created in error on 2026-12-05, whose products were
+archived at the time but whose prices were not.
+
+Seven prices are active and no more: the two above, the two Family &
+Friends, and the three gift-card amounts.
+
 The Family & Friends prices hang off the **same two products**, as a second
 price each. They are prices rather than a discount because the two sizes are
-reduced by different amounts (−26.17% and −33.11%) and a Checkout Session
+reduced by different amounts (−14.73% and −19.68%) and a Checkout Session
 takes at most one coupon.
 
 **One gift card product, `shippable: false`, `metadata kind=giftcard,
