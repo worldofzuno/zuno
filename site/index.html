@@ -1145,18 +1145,40 @@ html:not(.js) .page:target { display: block; }
    position, it is at full strength when it is centred — whether the reader
    took four seconds to get there or flicked past. Same curve shape at every
    speed, on every device, and off the main thread. */
+/* The corners are the whole problem. Three straight segments under a
+   linear timing function means the rate of change jumps at 0, 38, 62 and
+   100% — from nothing to full rate and back — and the eye reads each jump
+   as a stutter however long the fade runs. cubic-bezier(0.45, 0, 0.55, 1)
+   leaves and arrives at zero rate, so the rise meets the hold without a
+   corner, and so does the fall. The middle stays linear because flat
+   meeting flat has no corner to round. */
 @keyframes chapter-fade {
-  0%   { opacity: 0; }
-  38%  { opacity: 1; }
-  62%  { opacity: 1; }
+  0%   { opacity: 0; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  38%  { opacity: 1; animation-timing-function: linear; }
+  62%  { opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
   100% { opacity: 0; }
+}
+/* And something has to move. Opacity alone is a dimmer, not an arrival:
+   nothing travels, so nothing connects the line to the page carrying it.
+   This drifts it against the scroll — 52px across a journey of about a
+   thousand, so roughly five percent slower than everything around it.
+   Too small to notice as movement, large enough to read as depth.
+
+   Its own animation, not a third property in the one above, because the
+   drift wants a constant velocity the whole way through while the fade
+   wants to ease into its hold. One set of keyframes cannot time two
+   properties differently. */
+@keyframes chapter-drift {
+  from { transform: translateY(-26px); }
+  to   { transform: translateY(26px); }
 }
 @supports (animation-timeline: view()) {
   .js .chapter__line {
     transition: none;
-    animation: chapter-fade linear both;
-    animation-timeline: view();
-    animation-range: cover 0% cover 100%;
+    animation: chapter-fade linear both, chapter-drift linear both;
+    animation-timeline: view(), view();
+    animation-range: cover 0% cover 100%, cover 0% cover 100%;
+    will-change: opacity, transform;
   }
 }
 
