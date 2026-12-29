@@ -1098,6 +1098,42 @@ html:not(.js) .page:target { display: block; }
 .hero h1 .hero__zuno { letter-spacing: 0.584em; margin-right: -0.584em; }
 .hero__tag { font-size: 0.82rem; letter-spacing: 0.16em; color: var(--ink-faint); max-width: 56ch; }
 
+/* ---------------- The chapter line ----------------
+   A held beat between the hero and the shelf. It fades the way the intro Z
+   does — opacity only, no travel — and it fades back out as the product
+   arrives, which is the whole point of it: a line you pass through rather
+   than a heading that sits there.
+
+   The size is the hero's own, so the line and the ZUNO above it are cut
+   from the same block. */
+.chapter {
+  min-height: var(--chapter-h, 100svh);
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 0 24px;
+}
+.chapter__line {
+  margin: 0;
+  /* Typography lifted from .foot__line, the closing line of the page, so the
+     two read as the same voice: same face, same 0.035em, same 1.04, and the
+     same indent that takes back the tracking the last glyph carries on its
+     right edge. Not its white-space:nowrap — that line is one short phrase
+     and this one is not, and a phone would have to scroll sideways for it.
+     The size is the hero's instead, as asked. */
+  font-family: 'Felix Titling', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: 0.035em;
+  text-indent: 0.035em;
+  font-size: min(clamp(2.5rem, 6vw + 0.5rem, 5rem), 12.5vw);
+  line-height: 1.04;
+  color: var(--gold);
+  text-wrap: balance;
+}
+/* The observer bands the middle of the viewport, so the line is only "in"
+   while it is roughly centred: it arrives, holds, and leaves on its own as
+   the shelf comes up. No scroll handler, no frame loop. */
+.js .chapter__line { opacity: 0; transition: opacity 900ms var(--ease-premium); }
+.js .chapter.is-in .chapter__line { opacity: 1; }
+
 /* ---------------- Add-to-cart toast ----------------
    It hangs off the cart button and points at it, because that is where the
    thing it is talking about went. The slot around the button is what the
@@ -1177,6 +1213,10 @@ html:not(.js) .page:target { display: block; }
      drops the travel time rather than the travel. */
   .skip-link { transition-duration: 1ms; }
   .btn:active, .option:active, .remove:active, .qty button:active { transform: none; }
+  /* The chapter line is simply there. Fading it in and out on scroll is the
+     kind of motion reduced motion is asking us not to make. */
+  .js .chapter__line { opacity: 1 !important; transition: none; }
+
   /* The toast arrives and leaves without travelling. It still fades, because
      reduced motion means less movement, not less feedback. */
   .toast { transform: none !important; transition: opacity var(--control) linear; }
@@ -1257,6 +1297,10 @@ html:not(.js) .page:target { display: block; }
       <p class="hero__sub hero__tag">Built on Passion, Refined with Intention</p>
     </div>
   </div>
+</section>
+
+<section class="chapter" id="chapter">
+  <p class="chapter__line">Starting with Coffee</p>
 </section>
 
 <section class="pad" id="product">
@@ -2068,6 +2112,21 @@ html:not(.js) .page:target { display: block; }
      coffee page is noise dressed up as urgency. */
   var LOW = 5;
   var stockNote = document.getElementById('stockNote');
+  /* ---------- the chapter line ----------
+     A band across the middle of the viewport rather than a scroll handler:
+     the line counts as visible only while it is within the centre 30%, so
+     it fades up on the way in and back down on the way out without anything
+     measuring positions on every frame. Both ways, every time. */
+  var chapter = document.getElementById('chapter');
+  if (chapter && 'IntersectionObserver' in window) {
+    var chapterLine = chapter.querySelector('.chapter__line');
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { chapter.classList.toggle('is-in', e.isIntersecting); });
+    }, { rootMargin: '-35% 0px -35% 0px' }).observe(chapterLine);
+  } else if (chapter) {
+    chapter.classList.add('is-in');   /* no observer: show it rather than hide it */
+  }
+
   /* ---------- add-to-cart toast ----------
      The region is empty between toasts and the toast is built into it, not
      toggled inside it: role="status" announces what arrives, so a second add
