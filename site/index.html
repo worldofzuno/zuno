@@ -1131,13 +1131,34 @@ html:not(.js) .page:target { display: block; }
 /* The observer bands the middle of the viewport, so the line is only "in"
    while it is roughly centred: it arrives, holds, and leaves on its own as
    the shelf comes up. No scroll handler, no frame loop. */
-/* Not --ease-premium here. That curve is cubic-bezier(0.16, 1, 0.3, 1) —
-   two thirds of the way in the first moment, then a long tail — which is
-   right for something arriving but makes a fade read as fast however long
-   you set it. A symmetric curve spends the time evenly, so 1600ms is 1600ms
-   to the eye as well as to the clock, in and out alike. */
+/* Fallback, for a browser without scroll-driven animation: a class and a
+   timed fade. A symmetric curve rather than --ease-premium, which is
+   cubic-bezier(0.16, 1, 0.3, 1) and spends two thirds of the way in the
+   first moment, so a fade on it reads fast however long you set it. */
 .js .chapter__line { opacity: 0; transition: opacity 1600ms cubic-bezier(0.37, 0, 0.63, 1); }
 .js .chapter.is-in .chapter__line { opacity: 1; }
+
+/* Where the browser can do it, the fade is tied to the scroll rather than
+   to a clock. A timed fade has a flaw that only shows on a phone: 1600ms
+   needs 1600ms of scrolling to finish, and a thumb crosses this section in
+   a fraction of that, so the line flickers instead of arriving. Bound to
+   position, it is at full strength when it is centred — whether the reader
+   took four seconds to get there or flicked past. Same curve shape at every
+   speed, on every device, and off the main thread. */
+@keyframes chapter-fade {
+  0%   { opacity: 0; }
+  38%  { opacity: 1; }
+  62%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+@supports (animation-timeline: view()) {
+  .js .chapter__line {
+    transition: none;
+    animation: chapter-fade linear both;
+    animation-timeline: view();
+    animation-range: cover 0% cover 100%;
+  }
+}
 
 /* ---------------- Add-to-cart toast ----------------
    It hangs off the cart button and points at it, because that is where the
@@ -1220,7 +1241,7 @@ html:not(.js) .page:target { display: block; }
   .btn:active, .option:active, .remove:active, .qty button:active { transform: none; }
   /* The chapter line is simply there. Fading it in and out on scroll is the
      kind of motion reduced motion is asking us not to make. */
-  .js .chapter__line { opacity: 1 !important; transition: none; }
+  .js .chapter__line { opacity: 1 !important; transition: none; animation: none; }
 
   /* The toast arrives and leaves without travelling. It still fades, because
      reduced motion means less movement, not less feedback. */
@@ -2131,7 +2152,10 @@ html:not(.js) .page:target { display: block; }
      it fades up on the way in and back down on the way out without anything
      measuring positions on every frame. Both ways, every time. */
   var chapter = document.getElementById('chapter');
-  if (chapter && 'IntersectionObserver' in window) {
+  var scrollDriven = window.CSS && CSS.supports && CSS.supports('animation-timeline: view()');
+  if (chapter && scrollDriven) {
+    /* CSS has it. An observer here would only toggle a class nothing reads. */
+  } else if (chapter && 'IntersectionObserver' in window) {
     var chapterLine = chapter.querySelector('.chapter__line');
     new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { chapter.classList.toggle('is-in', e.isIntersecting); });
