@@ -1107,7 +1107,7 @@ html:not(.js) .page:target { display: block; }
    The size is the hero's own, so the line and the ZUNO above it are cut
    from the same block. */
 .chapter {
-  min-height: var(--chapter-h, 100svh);
+  min-height: var(--chapter-h, 50svh);
   display: flex; align-items: center; justify-content: center;
   text-align: center; padding: 0 24px;
 }
@@ -1131,7 +1131,12 @@ html:not(.js) .page:target { display: block; }
 /* The observer bands the middle of the viewport, so the line is only "in"
    while it is roughly centred: it arrives, holds, and leaves on its own as
    the shelf comes up. No scroll handler, no frame loop. */
-.js .chapter__line { opacity: 0; transition: opacity 900ms var(--ease-premium); }
+/* Not --ease-premium here. That curve is cubic-bezier(0.16, 1, 0.3, 1) —
+   two thirds of the way in the first moment, then a long tail — which is
+   right for something arriving but makes a fade read as fast however long
+   you set it. A symmetric curve spends the time evenly, so 1600ms is 1600ms
+   to the eye as well as to the clock, in and out alike. */
+.js .chapter__line { opacity: 0; transition: opacity 1600ms cubic-bezier(0.37, 0, 0.63, 1); }
 .js .chapter.is-in .chapter__line { opacity: 1; }
 
 /* ---------------- Add-to-cart toast ----------------
@@ -1343,6 +1348,14 @@ html:not(.js) .page:target { display: block; }
         <div>
           <dt>Origin</dt>
           <dd>Brazil, Indonesia, India &amp; Honduras</dd>
+        </div>
+        <div>
+          <dt>Roast Level</dt>
+          <dd>Dark</dd>
+        </div>
+        <div>
+          <dt>Type</dt>
+          <dd>70% Arabica / 30% Robusta</dd>
         </div>
       </dl>
 
