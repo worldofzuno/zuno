@@ -1118,10 +1118,13 @@ html:not(.js) .page:target { display: block; }
   pointer-events: auto; position: relative; text-align: left;
   display: grid; grid-template-columns: 1fr auto; gap: 1px 10px;
   padding: 10px 12px; border-radius: 11px;
-  background: #1e3932;
-  border: 1px solid rgba(var(--gold-rgb), 0.24);   /* the only gold */
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
-  color: #f5f3f0;
+  /* Black on a page that is already black, so the hairline is not trim —
+     it is the only thing that draws the box when the popover opens over a
+     dark section. Hence 0.34 here and 0.24 when the fill was green. */
+  background: var(--black);
+  border: 1px solid rgba(var(--gold-rgb), 0.34);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  color: var(--gold);
   opacity: 0; transform: translateY(-5px);
   transition: opacity 260ms var(--ease-premium), transform 260ms var(--ease-premium);
 }
@@ -1129,21 +1132,24 @@ html:not(.js) .page:target { display: block; }
    show. Cheaper than two stacked triangles and it keeps the border. */
 .toast::before {
   content: ''; position: absolute; top: -5px; right: 23.5px;   /* measured onto the icon's centre */
-  width: 9px; height: 9px; background: #1e3932;
-  border-left: 1px solid rgba(var(--gold-rgb), 0.24);
-  border-top: 1px solid rgba(var(--gold-rgb), 0.24);
+  width: 9px; height: 9px; background: var(--black);
+  border-left: 1px solid rgba(var(--gold-rgb), 0.34);
+  border-top: 1px solid rgba(var(--gold-rgb), 0.34);
   transform: rotate(45deg);
 }
 .toast.is-in { opacity: 1; transform: translateY(0); }
-.toast__title { grid-column: 1; margin: 0; font-size: 0.8rem; font-weight: 500; letter-spacing: 0.01em; }
-.toast__meta { grid-column: 1; margin: 2px 0 0; font-size: 0.71rem; line-height: 1.35; color: rgba(245, 243, 240, 0.58); }
+/* All gold, with the rank carried by weight and alpha rather than by hue.
+   Measured on black: 13.6:1 for the line, 7.5:1 for the detail, 5.4:1 for
+   the close — AA wants 4.5:1 for text this size. */
+.toast__title { grid-column: 1; margin: 0; font-size: 0.8rem; font-weight: 500; letter-spacing: 0.01em; color: var(--gold); }
+.toast__meta { grid-column: 1; margin: 2px 0 0; font-size: 0.71rem; line-height: 1.35; color: rgba(var(--gold-rgb), 0.72); }
 .toast__close {
   grid-column: 2; grid-row: 1 / span 2; align-self: start;
   background: none; border: 0; padding: 0 1px; cursor: pointer;
-  font-size: 0.95rem; line-height: 1.1; color: rgba(245, 243, 240, 0.42);
+  font-size: 0.95rem; line-height: 1.1; color: rgba(var(--gold-rgb), 0.6);
   transition: color var(--control) var(--ease-premium);
 }
-.toast__close:hover { color: #f5f3f0; }
+.toast__close:hover { color: var(--gold); }
 
 /* ---------------- Reduced motion ---------------- */
 @media (prefers-reduced-motion: reduce) {
