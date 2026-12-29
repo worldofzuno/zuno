@@ -1061,6 +1061,80 @@ html:not(.js) .page:target { display: block; }
   100%     { opacity: 0; visibility: hidden; }
 }
 
+/* ---------------- Hero wordmark ----------------
+   The Z is the brand mark itself: img/z-mark.png, the same file the intro,
+   the founders' block and the footer already use. It comes in as a mask
+   rather than as a picture so it takes its colour from the text it sits in.
+   That is not decoration — the file is baked at #F8D99B and the stylesheet's
+   gold is #FCD07D, so an <img> would have put two different golds inside one
+   word. currentColor makes the Z and the UNO beside it the same. */
+.hero__z {
+  display: inline-block;
+  width: 0.63em; height: 0.705em;   /* 179 x 200, the file's own ratio */
+  /* The ink fills the file edge to edge: a trim finds 179x200, so there is
+     no side bearing in it the way a cut letter carries one. Without this the
+     Z touches the U while the U and N have air between them. 0.11em is the
+     gap measured between the other letters, halved. */
+  margin-right: 0.11em;
+  background-color: currentColor;
+  -webkit-mask: url('img/z-mark.png') no-repeat center / contain;
+          mask: url('img/z-mark.png') no-repeat center / contain;
+}
+/* Wider than the sub it overrides: the tracking makes the line far wider
+   than its character count, and 40ch broke "Intention" onto its own row. */
+.hero__tag { font-size: 0.82rem; letter-spacing: 0.16em; color: var(--ink-faint); max-width: 56ch; }
+
+/* ---------------- Add-to-cart toast ----------------
+   One at a time. A second add replaces the first instead of stacking, so a
+   run of quick taps cannot build a column down the page.
+
+   The region is empty between toasts. That is what makes role="status"
+   announce the new line rather than re-read a stale one, and it is why the
+   toast is built rather than toggled. Under the nav's z-index, never over it;
+   the wrapper takes no pointer events, so it cannot swallow a click meant
+   for the button underneath. */
+.toast-region {
+  position: fixed; z-index: 85;
+  top: 94px; right: 20px;                      /* 78px of nav, then air */
+  width: min(320px, calc(100vw - 40px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 12px;
+  padding: 14px 16px; border-radius: 14px;
+  background: #1e3932;
+  border: 1px solid rgba(var(--gold-rgb), 0.3);   /* the only gold: a hairline */
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  color: #f5f3f0;
+  opacity: 0; transform: translateY(-10px);
+  transition: opacity 320ms var(--ease-premium), transform 320ms var(--ease-premium);
+}
+.toast.is-in { opacity: 1; transform: translateY(0); }
+.toast__title { grid-column: 1; margin: 0; font-size: 0.95rem; font-weight: 600; }
+.toast__meta { grid-column: 1; margin: 0; font-size: 0.78rem; color: rgba(245, 243, 240, 0.64); }
+.toast__view {
+  grid-column: 1; justify-self: start; margin-top: 9px;
+  font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--gold); text-decoration: none;
+  border-bottom: 1px solid rgba(var(--gold-rgb), 0.45); padding-bottom: 2px;
+  transition: border-color var(--control) var(--ease-premium);
+}
+.toast__view:hover { border-bottom-color: var(--gold); }
+.toast__close {
+  grid-column: 2; grid-row: 1 / span 2; align-self: start;
+  background: none; border: 0; padding: 0 2px; cursor: pointer;
+  font-size: 1.15rem; line-height: 1; color: rgba(245, 243, 240, 0.5);
+  transition: color var(--control) var(--ease-premium);
+}
+.toast__close:hover { color: #f5f3f0; }
+
+@media (max-width: 768px) {
+  /* Top-centre on a phone. The Add-to-Cart button travels with the page and
+     can be anywhere in the viewport; the strip under the nav never is. */
+  .toast-region { top: 88px; right: 12px; left: 12px; width: auto; }
+}
+
 /* ---------------- Reduced motion ---------------- */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1087,6 +1161,10 @@ html:not(.js) .page:target { display: block; }
      drops the travel time rather than the travel. */
   .skip-link { transition-duration: 1ms; }
   .btn:active, .option:active, .remove:active, .qty button:active { transform: none; }
+  /* The toast arrives and leaves without travelling. It still fades, because
+     reduced motion means less movement, not less feedback. */
+  .toast { transform: none !important; transition: opacity var(--control) linear; }
+
 }
 </style>
 </head>
@@ -1154,8 +1232,8 @@ html:not(.js) .page:target { display: block; }
 <section class="hero">
   <div class="rail">
     <div class="stagger" id="heroStagger">
-      <h1><span class="h-line"><span>Starting with Coffee</span></span><span class="h-line"><span><em>Not Stopping There</em></span></span></h1>
-      <p class="hero__sub">A modern Swiss lifestyle brand, built on quality, origin, design and community. Today it&rsquo;s coffee. Tomorrow, who knows.</p>
+      <h1><span class="h-line"><span>The World of</span></span><span class="h-line"><span><em><span class="visually-hidden">ZUNO</span><span aria-hidden="true"><span class="hero__z"></span>UNO</span></em></span></span></h1>
+      <p class="hero__sub hero__tag">Built on Passion, Refined with Intention</p>
     </div>
   </div>
 </section>
@@ -1219,7 +1297,7 @@ html:not(.js) .page:target { display: block; }
         </div>
 
         <p class="add-row">
-          <button class="btn btn--primary" type="button" id="addBtn" aria-live="polite">
+          <button class="btn btn--primary" type="button" id="addBtn">
             <span class="swap" id="addSwap">
               <span class="swap__a">Add to Cart</span>
               <span class="swap__b">Added to Cart</span>
@@ -1499,7 +1577,7 @@ html:not(.js) .page:target { display: block; }
     <p class="price gift__price"><span id="giftPrice">CHF 25.00</span></p>
 
     <div class="actions">
-      <button class="btn btn--primary" type="button" id="giftAdd" aria-live="polite">Add to Cart</button>
+      <button class="btn btn--primary" type="button" id="giftAdd">Add to Cart</button>
       <button class="btn btn--outline" type="button" data-home-btn>Continue Shopping</button>
     </div>
   </div>
@@ -1691,6 +1769,10 @@ html:not(.js) .page:target { display: block; }
 
   </div>
 </footer>
+
+<!-- Empty on purpose. The toast is built into it on each add, which is what
+     makes role="status" announce this add instead of re-reading the last. -->
+<div class="toast-region" id="toastRegion" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script>
 (function () {
@@ -1969,6 +2051,82 @@ html:not(.js) .page:target { display: block; }
      coffee page is noise dressed up as urgency. */
   var LOW = 5;
   var stockNote = document.getElementById('stockNote');
+  /* ---------- add-to-cart toast ----------
+     The region is empty between toasts and the toast is built into it, not
+     toggled inside it: role="status" announces what arrives, so a second add
+     is read out as a second add rather than ignored as unchanged text. The
+     same rebuild is what keeps quick taps from stacking — there is only ever
+     one child. */
+  var toastRegion = document.getElementById('toastRegion');
+  var toastTimer = null, toastClear = null;
+
+  function cartCount() {
+    var n = 0;
+    cart.forEach(function (i) { n += i.qty; });
+    return n;
+  }
+
+  function hideToast() {
+    var box = toastRegion.firstChild;
+    if (!box) return;
+    box.classList.remove('is-in');
+    window.clearTimeout(toastTimer);
+    window.clearTimeout(toastClear);
+    /* Emptied only after the fade, or the text would vanish mid-transition. */
+    toastClear = window.setTimeout(function () { toastRegion.textContent = ''; },
+      reduce.matches ? 0 : 360);
+  }
+
+  function showToast(meta) {
+    window.clearTimeout(toastClear);
+    toastRegion.textContent = '';
+
+    var box = document.createElement('div');
+    box.className = 'toast';
+
+    var title = document.createElement('p');
+    title.className = 'toast__title';
+    title.textContent = 'Added to cart';
+    box.appendChild(title);
+
+    if (meta) {
+      var sub = document.createElement('p');
+      sub.className = 'toast__meta';
+      sub.textContent = meta;
+      box.appendChild(sub);
+    }
+
+    var view = document.createElement('a');
+    view.className = 'toast__view';
+    view.href = '#cart';
+    view.textContent = 'View cart';
+    view.addEventListener('click', hideToast);
+    box.appendChild(view);
+
+    var close = document.createElement('button');
+    close.className = 'toast__close';
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', hideToast);
+    box.appendChild(close);
+
+    toastRegion.appendChild(box);
+
+    if (reduce.matches) {
+      box.classList.add('is-in');
+    } else {
+      /* Two frames: one for the node to land at its start position, one for
+         the class to be a change the browser can transition from. */
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () { box.classList.add('is-in'); });
+      });
+    }
+
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(hideToast, 3000);
+  }
+
   var addBtn = document.getElementById('addBtn');
 
   /* The size tiles and the Add button, told what the shelf says. A size with
@@ -2252,6 +2410,7 @@ html:not(.js) .page:target { display: block; }
     addSwap.classList.add('is-done');
     window.clearTimeout(addTimer);
     addTimer = window.setTimeout(function () { addSwap.classList.remove('is-done'); }, 1800);
+    showToast('Castano ' + size + ' \u00b7 ' + grind + ' \u00b7 ' + cartCount() + ' in cart');
   });
 
   /* ---------- gift card ----------
@@ -2307,6 +2466,7 @@ html:not(.js) .page:target { display: block; }
     giftAddBtn.textContent = 'Added';
     window.clearTimeout(giftTimer);
     giftTimer = window.setTimeout(function () { giftAddBtn.textContent = label; }, 1800);
+    showToast('Gift card CHF ' + (r / 100).toFixed(2) + ' \u00b7 ' + cartCount() + ' in cart');
   });
 
   linesEl.addEventListener('click', function (e) {
