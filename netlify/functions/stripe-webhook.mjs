@@ -17,7 +17,6 @@
 
 import Stripe from 'stripe';
 import * as gift from './lib/giftcard.mjs';
-import { giftCardPdf, giftCardFilename } from './lib/giftpdf.mjs';
 import { store, mutate } from './lib/store.mjs';
 import { send, alarm, shopInbox, mailLayout, mailHeading, mailText, mailLink, esc, PALETTE, siteUrl, fromAddress } from './lib/mailer.mjs';
 import { recordOrder } from './lib/auth.mjs';
@@ -522,20 +521,29 @@ export function orderMailText(order) {
  * and it goes out with or without the attachment. A failure here is worth
  * an alarm, not a lost order. */
 export async function giftAttachments(order, ref, deps = {}) {
+  const cards = order.giftCards || [];
+  if (!cards.length) return [];
+
+  /* Imported here rather than at the top of the file. pdf-lib and fontkit
+     cost 193ms just to parse, and this module is not only the webhook's:
+     admin imports handleEvent from it and backup imports admin. A static
+     import made two functions that never draw a card pay that on every
+     cold start, and made every coffee-only order pay it too. */
+  const pdf = await import('./lib/giftpdf.mjs');
+
   /* Injected the way handleEvent takes its alarm: the failure path is the
      one that matters here and there is no way to provoke it from outside.
      pdf-lib does not throw on a glyph it lacks — it leaves it out — so
      nothing a caller can pass makes a real card fail. */
-  const make = deps.make || giftCardPdf;
+  const make = deps.make || pdf.giftCardPdf;
+  const name = deps.filename || pdf.giftCardFilename;
   const raise = deps.alarm || alarm;
-  const cards = order.giftCards || [];
-  if (!cards.length) return [];
   const out = [];
   for (const c of cards) {
     try {
       const bytes = await make({ code: c.code, amount: francs(c.amount) });
       out.push({
-        filename: giftCardFilename(c.code),
+        filename: name(c.code),
         content: Buffer.from(bytes).toString('base64'),
         type: 'application/pdf',
       });
