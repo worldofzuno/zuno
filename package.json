@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.3",
+    "@pdf-lib/fontkit": "^1.1.1",
     "clsx": "^2.1.1",
     "framer-motion": "^11.11.17",
     "next": "^14.2.16",
+    "pdf-lib": "^1.17.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "stripe": "^22.6.2",

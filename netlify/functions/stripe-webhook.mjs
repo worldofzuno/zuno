@@ -17,6 +17,7 @@
 
 import Stripe from 'stripe';
 import * as gift from './lib/giftcard.mjs';
+import { giftCardPdf, giftCardFilename } from './lib/giftpdf.mjs';
 import { store, mutate } from './lib/store.mjs';
 import { send, alarm, shopInbox, mailLayout, mailHeading, mailText, mailLink, esc, PALETTE, siteUrl, fromAddress } from './lib/mailer.mjs';
 import { recordOrder } from './lib/auth.mjs';
@@ -455,7 +456,7 @@ ${row('Total', `${cur} ${esc(order.total)}`, { strong: true })}
           <tr><td style="padding:16px 18px 10px;">
             ${mailHeading(`Your gift card${(order.giftCards || []).length > 1 ? 's' : ''}`)}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cards}</table>
-            ${mailText('Redeem it in the Voucher code field at checkout. It never expires, and whatever is left stays on the card.', { dim: true, top: false })}
+            ${mailText('Attached as a PDF to print and fold &mdash; a card to hand over rather than a code to forward. Redeem it in the Voucher code field at checkout. It never expires, and whatever is left stays on the card.', { dim: true, top: false })}
           </td></tr>
         </table>` : null,
 
@@ -498,7 +499,9 @@ export function orderMailText(order) {
     '',
     cards.length ? 'Your gift card' + (cards.length > 1 ? 's' : '') + ':' : null,
     ...cards,
-    cards.length ? '\nRedeem it in the Voucher code field at checkout. It never expires, and\nwhatever is left stays on the card.' : null,
+    cards.length ? '\nAttached as a PDF to print and fold.\n'
+      + 'Redeem it in the Voucher code field at checkout. It never expires, and\n'
+      + 'whatever is left stays on the card.' : null,
     '',
     where ? 'Shipping to:\n' + where : 'Nothing to ship — delivered by email.',
     '',
@@ -512,9 +515,42 @@ export function orderMailText(order) {
  * the order exists whether or not anyone could be told about it, and asking
  * Stripe to redeliver would re-run everything else too.
  */
+/* The printable card, one per code.
+ *
+ * Wrapped because a gift card that cannot be drawn must not cost the
+ * customer the code itself: the mail carries the codes in its own right,
+ * and it goes out with or without the attachment. A failure here is worth
+ * an alarm, not a lost order. */
+export async function giftAttachments(order, ref, deps = {}) {
+  /* Injected the way handleEvent takes its alarm: the failure path is the
+     one that matters here and there is no way to provoke it from outside.
+     pdf-lib does not throw on a glyph it lacks — it leaves it out — so
+     nothing a caller can pass makes a real card fail. */
+  const make = deps.make || giftCardPdf;
+  const raise = deps.alarm || alarm;
+  const cards = order.giftCards || [];
+  if (!cards.length) return [];
+  const out = [];
+  for (const c of cards) {
+    try {
+      const bytes = await make({ code: c.code, amount: francs(c.amount) });
+      out.push({
+        filename: giftCardFilename(c.code),
+        content: Buffer.from(bytes).toString('base64'),
+        type: 'application/pdf',
+      });
+    } catch (e) {
+      await raise('gift card PDF not built',
+        `order ${ref}, code ${c.code}: ${e && e.message}`);
+    }
+  }
+  return out;
+}
+
 async function mailOrder(order) {
   const text = orderMailText(order);
   const ref = order.session.slice(-8).toUpperCase();
+  const cards = await giftAttachments(order, ref);
 
   if (order.email) {
     const r = await send({
@@ -526,6 +562,9 @@ async function mailOrder(order) {
          function log see — and it is what gets read out if a mail ever has
          to be reconstructed by hand. */
       html: orderMailHtml(order),
+      /* The shop copy below gets no cards: it is a notification, not a
+         present, and the codes are in its text already. */
+      ...(cards.length ? { attachments: cards } : {}),
     });
     /* `via: 'log'` means no provider is configured at all, which is a
        state the whole shop is in rather than something that went wrong
