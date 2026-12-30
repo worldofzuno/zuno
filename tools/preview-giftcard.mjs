@@ -103,17 +103,12 @@ export async function card({ code, amount, dark = true }) {
 
   mitte('worldofzuno.com   ·   No expiry date', sans, 7, oben(113), dim, 1.2);
 
-  /* The fold, marked where the sheet actually folds rather than left to
-     guesswork — half of 297mm, which is where the paper wants to go. */
+  /* The fold line and nothing else. No label, no instruction: the line sits
+     exactly on the crease, so once the sheet is folded it is inside the fold
+     and cannot be seen at all. Anything written beside it would survive the
+     fold and sit on a card meant to be given away. */
   page.drawLine({ start:{x:mm(18),y:falz}, end:{x:W-mm(18),y:falz},
-    color: rgb(0.72,0.72,0.72), thickness: 0.4, dashArray:[3,3] });
-  const falzText = 'fold here';
-  page.drawText(falzText, { x: W/2 - sans.widthOfTextAtSize(falzText, 7)/2, y: falz + 4,
-    size: 7, font: sans, color: rgb(0.62,0.62,0.62) });
-
-  const note = 'Print, fold along the line, and the code goes in the Voucher field at checkout.';
-  page.drawText(note, { x: W/2 - sans.widthOfTextAtSize(note, 8)/2, y: falz - mm(12),
-    size: 8, font: sans, color: rgb(0.5,0.5,0.5) });
+    color: rgb(0.78,0.78,0.78), thickness: 0.4, dashArray:[3,3] });
 
   return await doc.save();
 }
