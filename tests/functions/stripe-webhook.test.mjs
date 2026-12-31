@@ -528,6 +528,9 @@ const ORDER = {
   currency: 'CHF', total: '56.90', shipping: '7.00', discount: '0.00',
   name: 'Davide Felice', email: 'kundin@example.ch',
   address: { line1: '30 Waldhoeheweg', line2: null, postal_code: '3013', city: 'Bern', country: 'CH' },
+  /* orderFrom sets this from the line items; a fixture assembled by hand
+     has to say it too. There is a bag in here, so this one posts. */
+  ships: true,
   items: [
     { name: 'ZUNO Castano — 500 g', grind: 'Pre-Ground', qty: 1, amount: '24.90' },
     { name: 'ZUNO Gift Card', grind: null, qty: 1, amount: '25.00' },

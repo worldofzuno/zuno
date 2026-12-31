@@ -116,3 +116,60 @@ test('a card that cannot be drawn does not take the others with it', async () =>
   assert.match(alarms[0].kind, /gift card PDF not built/);
   assert.match(alarms[0].detail, /ZG-FAIL-FAIL-FAIL/);
 });
+
+/* ------------------------------------------------------- what ships ----- */
+
+const { orderFrom, orderMailText, orderMailHtml } =
+  await import('../../netlify/functions/stripe-webhook.mjs');
+
+/** A session as Stripe hands one back for a gift card bought with a card:
+ *  no shipping address was asked for, but a billing address came anyway. */
+const GIFT_ONLY = {
+  id: 'cs_gift_only', livemode: true, payment_status: 'paid', currency: 'chf',
+  amount_subtotal: 2500, amount_total: 2500,
+  total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 0 },
+  customer_details: {
+    email: 'kundin@example.ch', name: 'A Kundin',
+    address: { line1: 'Waldhoeheweg 30', postal_code: '3013', city: 'Bern', country: 'CH' },
+  },
+  metadata: { lines: '[["gift-25",1,null]]' },
+  line_items: { data: [{
+    description: 'ZUNO Gift Card', quantity: 1, amount_subtotal: 2500, amount_total: 2500,
+    price: { product: { name: 'ZUNO Gift Card', metadata: { kind: 'giftcard', sku: 'gift-25' } } },
+  }] },
+};
+
+test('a gift card is not promised a parcel', () => {
+  /* Found by buying one. Stripe collects a billing address for a card even
+     when the session asks for no shipping address, so the order arrived
+     carrying one — and the mail read the address as proof that something
+     was being posted. It told the buyer of a gift card delivered by email
+     that we would pack it within a business day and write again when the
+     parcel was on its way. */
+  const order = orderFrom(GIFT_ONLY);
+  assert.equal(order.ships, false, 'nothing here goes in a parcel');
+  assert.ok(order.address, 'the billing address is still kept');
+
+  const text = orderMailText(order);
+  assert.match(text, /Nothing to ship/);
+  assert.doesNotMatch(text, /Shipping to:/);
+
+  const html = orderMailHtml(order);
+  assert.doesNotMatch(html, /Shipping to/);
+  assert.doesNotMatch(html, /on its way/, 'and no dispatch mail is promised');
+  assert.match(html, /delivered by email/);
+});
+
+test('coffee still is', () => {
+  const order = orderFrom({
+    ...GIFT_ONLY,
+    metadata: { lines: '[["castano-200g",1,"Whole Beans"]]' },
+    line_items: { data: [{
+      description: 'ZUNO Castano \u2014 200 g', quantity: 1, amount_subtotal: 1290, amount_total: 1290,
+      price: { product: { name: 'ZUNO Castano \u2014 200 g', metadata: { sku: 'castano-200g' } } },
+    }] },
+  });
+  assert.equal(order.ships, true);
+  assert.match(orderMailText(order), /Shipping to:/);
+  assert.match(orderMailHtml(order), /Shipping to/);
+});
