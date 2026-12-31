@@ -591,7 +591,7 @@ async function act(action, body) {
   if (action === 'claims-backfill') {
     const limit = Math.min(100, Math.max(1, Number(body.limit) || 100));
     const list = await stripe().checkout.sessions.list({ limit, expand: ['data.line_items'] });
-    let held = 0, skipped = 0, claimed = 0;
+    let held = 0, already = 0, skipped = 0, claimed = 0;
     const touched = new Set();
 
     for (const session of list.data) {
@@ -607,7 +607,12 @@ async function act(action, body) {
         items: order.items.map((i) => ({ name: i.name, qty: i.qty, grind: i.grind })),
         giftCards: [],
       });
-      if (wrote) held++; else skipped++;
+      /* A false here means the order was already held, not that anything
+         went wrong: the address passed its check a line ago, so the only
+         way create refuses is a key that exists. Counting it as "skipped"
+         made a second press read as a failure — six checked, none held —
+         when the truth was that everything was already in place. */
+      if (wrote) held++; else already++;
       touched.add(order.email);
     }
 
@@ -618,7 +623,12 @@ async function act(action, body) {
       if (a && a.verified === true) claimed += await claimOrders(email, a.id);
     }
 
-    return json(200, { scanned: list.data.length, held, skipped, claimed });
+    /* What someone actually wants to know is how many are waiting, not how
+       many this particular press wrote. */
+    let waiting = 0;
+    for (const email of touched) waiting += await claimsWaiting(email);
+
+    return json(200, { scanned: list.data.length, held, already, skipped, waiting, claimed });
   }
 
   if (action === 'export') return json(200, await takeBackup());

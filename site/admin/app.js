@@ -410,7 +410,14 @@ $('backfill').addEventListener('click', function () {
         msg.className = 'msg is-bad'; msg.hidden = false; return;
       }
       var b = r.body;
-      msg.textContent = b.scanned + ' checked, ' + b.held + ' now waiting to be claimed'
+      /* The total, not this press's share of it: pressing twice used to
+         report "none held" and read as a failure when everything was
+         already in place. */
+      var w = b.waiting || 0;
+      msg.textContent = b.scanned + ' checked. '
+        + (w === 0 ? 'Nothing is waiting to be claimed'
+           : w + ' order' + (w === 1 ? '' : 's') + ' waiting to be claimed')
+        + (b.held ? ' (' + b.held + ' added just now)' : b.already ? ' (all were already held)' : '')
         + (b.claimed ? ', ' + b.claimed + ' handed to confirmed accounts straight away' : '') + '.';
       msg.className = 'msg'; msg.hidden = false;
     });
