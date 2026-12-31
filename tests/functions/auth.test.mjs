@@ -536,3 +536,27 @@ test('an address with no account cannot be sent a link', async () => {
   useMemoryStore();
   assert.equal(await auth.startVerification('nobody@example.ch'), null);
 });
+
+test('a hold is dropped once the order has somewhere to go', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+  assert.equal(await auth.claimsWaiting('kundin@example.ch'), 1);
+
+  assert.equal(await auth.releaseClaim('kundin@example.ch', 'cs_guest_1'), true);
+  assert.equal(await auth.claimsWaiting('kundin@example.ch'), 0);
+
+  /* Dropping one that is not there is not an error, and says so. */
+  assert.equal(await auth.releaseClaim('kundin@example.ch', 'cs_guest_1'), false);
+  assert.equal(await auth.releaseClaim('kundin@example.ch', 'cs_never'), false);
+});
+
+test('dropping one hold leaves the others alone', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_a'));
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_b'));
+  await auth.holdForClaim('andere@example.ch', ORDER('cs_c'));
+
+  await auth.releaseClaim('kundin@example.ch', 'cs_a');
+  assert.equal(await auth.claimsWaiting('kundin@example.ch'), 1);
+  assert.equal(await auth.claimsWaiting('andere@example.ch'), 1, 'and another address is untouched');
+});
