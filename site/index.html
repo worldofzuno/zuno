@@ -1639,6 +1639,16 @@ html:not(.js) .page:target { display: block; }
         </div>
         <button class="btn btn--outline" type="button" id="logoutBtn">Sign Out</button>
       </div>
+
+      <!-- Only for an address nobody has proved yet. It is what stands
+           between an account and the orders placed before it existed. -->
+      <div class="auth-card" id="confirmCard" hidden>
+        <h2>Confirm your address</h2>
+        <p class="note" id="confirmWhy">We send a link to your address. Following it tells us the address is yours.</p>
+        <button class="btn btn--primary" type="button" id="confirmBtn">Send the link</button>
+        <p class="note auth-msg" id="confirmMsg" role="status" hidden></p>
+      </div>
+
       <h2 class="step-title">Order History</h2>
       <div id="orderList"></div>
 
@@ -2956,6 +2966,9 @@ html:not(.js) .page:target { display: block; }
     if (!authed) { paintAuthMode(); return; }
     document.getElementById('memberName').textContent = user.name;
     document.getElementById('memberMail').textContent = user.email;
+    /* Shown only while the address is unproved: it is the one thing
+       standing between this account and anything bought before it. */
+    document.getElementById('confirmCard').hidden = user.verified === true;
 
     var list = document.getElementById('orderList');
     list.innerHTML = orders.length
@@ -3181,6 +3194,24 @@ html:not(.js) .page:target { display: block; }
       say(loginMsg, 'That link could not be checked. Please try again.');
     });
   })();
+
+  var confirmMsg = document.getElementById('confirmMsg');
+  document.getElementById('confirmBtn').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    say(confirmMsg, '');
+    account({ action: 'resend-verification' }).then(function (r) {
+      if (r.status !== 200) { say(confirmMsg, (r.body && r.body.error) || 'That did not work.'); btn.disabled = false; return; }
+      if (r.body.verified) { document.getElementById('confirmCard').hidden = true; return; }
+      say(confirmMsg, r.body.waiting
+        ? 'Link sent. ' + r.body.waiting + ' earlier order' + (r.body.waiting === 1 ? '' : 's')
+          + ' will move in once you follow it.'
+        : 'Link sent — look in your inbox.');
+    })['catch'](function () {
+      say(confirmMsg, 'That did not work. Please try again.');
+      btn.disabled = false;
+    });
+  });
 
   document.getElementById('logoutBtn').addEventListener('click', function () {
     account({ action: 'logout' })['catch'](function () { /* the cookie goes either way */ })

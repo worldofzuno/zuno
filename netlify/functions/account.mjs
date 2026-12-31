@@ -70,6 +70,7 @@ export default async function handler(req) {
     if (action === 'forgot') return await askForReset(body, origin(req));
     if (action === 'reset') return await useReset(body);
     if (action === 'verify') return await useVerification(body, token);
+    if (action === 'resend-verification') return await resendVerification(token, origin(req));
   } catch (e) {
     /* Never the message: it may name the store, the key, or the address. */
     console.error('account failed:', e && e.message);
@@ -292,6 +293,67 @@ async function signIn(body) {
 }
 
 /* --------------------------------------------------- proving the address --- */
+
+/**
+ * A fresh confirmation link for someone already signed in.
+ *
+ * Without this the feature has a hole the size of everyone who signed up
+ * before it existed: the link only ever went out with the welcome mail, so
+ * an account made last week could never prove its address and could never
+ * claim anything. Behind a session rather than behind an address, because
+ * a public "send a link to this address" endpoint is a way to post mail in
+ * somebody else's name.
+ */
+async function resendVerification(sessionToken, base) {
+  const account = await sessionAccount(sessionToken);
+  if (!account) return json(401, { error: 'Please sign in first.' });
+  if (account.verified === true) return json(200, { sent: false, verified: true });
+
+  await sweepVerifications();
+  const proof = await startVerification(account.email);
+  if (!proof) return json(500, { error: 'Something went wrong. Please try again.' });
+
+  const link = `${base}/?verify=${encodeURIComponent(proof.token)}#account`;
+  const waiting = await claimsWaiting(account.email);
+  const earlier = waiting === 0 ? null
+    : waiting === 1 ? 'One earlier order was placed with this address and moves in when you confirm.'
+    : `${waiting} earlier orders were placed with this address and move in when you confirm.`;
+
+  await send({
+    to: account.email,
+    subject: 'Confirm your ZUNO address',
+    text: [
+      `Hello ${account.name},`,
+      '',
+      'Open this link within the day to confirm this address is yours:',
+      '',
+      link,
+      ...(earlier ? ['', earlier] : []),
+      '',
+      'If you did not ask for this, you can ignore it — nothing changes until',
+      'the link is used.',
+      '',
+      `ZUNO — ${fromAddress()}`,
+    ].join('\n'),
+    html: mailLayout({
+      title: 'Confirm your ZUNO address',
+      preheader: 'One link, one day, one use.',
+      blocks: [
+        `        ${mailHeading('Confirm your address')}
+        ${mailText(`Hello ${esc(account.name)}, open this to confirm the address is yours.`, { top: false })}`,
+        `        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="background:#f8d99b;border-radius:999px;">
+            <a href="${esc(link)}" style="display:inline-block;padding:12px 26px;color:#16150e;font-size:14px;font-weight:600;text-decoration:none;">Confirm my address</a>
+          </td></tr></table>
+        ${mailText(esc(link), { dim: true })}`,
+        earlier ? `        ${mailText(esc(earlier))}` : null,
+        `        ${mailText('If you did not ask for this, nothing changes until the link is used.', { dim: true })}`,
+      ],
+    }),
+  });
+  return json(200, { sent: true, waiting });
+}
+
 
 /**
  * Spends a confirmation link.
