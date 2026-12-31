@@ -109,6 +109,14 @@ export function orderFrom(session) {
     email: d.email || null,
     name: ship.name || d.name || null,
     address: ship.address || d.address || null,
+    /* Whether anything goes in a parcel, decided from what was bought.
+       It used to be read off `address`, which is wrong in a way only a
+       real purchase shows: Stripe collects a billing address for a card
+       even when the session asks for no shipping address at all, so a
+       gift-card-only order arrives carrying one — and the confirmation
+       promised a parcel, a packing time and a dispatch mail for something
+       that is delivered by email and has nothing to pack. */
+    ships: (session.line_items?.data || []).some((li) => !isGiftLine(li)),
     /* A Family & Friends order is charged from different Prices rather than
        discounted, so `discount` reads 0.00 and nothing else would say why the
        total is low. The code is what explains it to whoever reads the books. */
@@ -418,7 +426,7 @@ export function discountShown(order) {
 export function orderMailHtml(order) {
   const ref = esc(order.session.slice(-8).toUpperCase());
   const cur = esc(order.currency);
-  const ships = Boolean(order.address);
+  const ships = order.ships === true && Boolean(order.address);
   const cut = discountShown(order);
 
   const items = order.items.map((i) => `
@@ -478,7 +486,8 @@ export function orderMailText(order) {
   const lines = order.items.map((i) =>
     `  ${i.qty} x ${i.name}${i.grind ? ` (${i.grind})` : ''}   ${order.currency} ${i.amount}`);
 
-  const where = order.address
+  /* Same gate as the HTML: an address alone does not mean a parcel. */
+  const where = (order.ships === true && order.address)
     ? [order.name, order.address.line1, order.address.line2,
        `${order.address.postal_code || ''} ${order.address.city || ''}`.trim(),
        order.address.country].filter(Boolean).join('\n')
