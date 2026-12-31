@@ -361,6 +361,45 @@ function renderAccount(a, host) {
   host.append(rec);
 }
 
+/* The whole list, which the server has always been able to answer and
+   nothing ever asked it for: until now the only way to learn whether
+   someone had an account was to already know their address and type it in.
+   Capped at 200 by the server, so the count says when there is more. */
+$('loadAccounts').addEventListener('click', function () {
+  var host = $('accListOut');
+  var msg = $('accListMsg');
+  msg.hidden = true;
+  busy($('loadAccounts'), 'Loading\u2026', function () {
+    return call({ action: 'account-list' }).then(function (r) {
+      host.innerHTML = '';
+      if (r.status !== 200) {
+        msg.textContent = r.body.error || 'That did not work.';
+        msg.className = 'msg is-bad'; msg.hidden = false; return;
+      }
+      var accounts = r.body.accounts || [];
+      if (!accounts.length) { host.append(el('p', 'hint', 'Nobody has signed up yet.')); return; }
+      var t = el('table');
+      var head = el('tr');
+      ['Email', 'Name', 'Signed up', 'Orders'].forEach(function (h) { head.append(el('th', null, h)); });
+      t.append(head);
+      accounts.slice().sort(function (a, b) {
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+      }).forEach(function (a) {
+        var tr = el('tr');
+        tr.append(el('td', null, a.email || ''));
+        tr.append(el('td', null, a.name || '\u2014'));
+        tr.append(el('td', null, (a.createdAt || '').slice(0, 10)));
+        tr.append(el('td', 'num', String((a.orders || []).length)));
+        t.append(tr);
+      });
+      host.append(t);
+      msg.textContent = accounts.length + (accounts.length === 1 ? ' account' : ' accounts')
+        + (accounts.length === 200 ? ' (the first 200)' : '');
+      msg.className = 'msg'; msg.hidden = false;
+    });
+  });
+});
+
 $('findAcc').addEventListener('submit', function (e) {
   e.preventDefault();
   var email = $('findEmail').value.trim();

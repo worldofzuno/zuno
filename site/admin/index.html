@@ -89,6 +89,10 @@
 
     <h2>Accounts</h2>
     <div class="card">
+      <p class="hint">Everyone who has signed up, newest first. Look one up by address to see their orders, sign them out everywhere, or delete them.</p>
+      <button class="btn btn--quiet" type="button" id="loadAccounts">Load accounts</button>
+      <p class="msg" id="accListMsg" role="status" hidden></p>
+      <div id="accListOut"></div>
       <form id="findAcc" class="row">
         <label for="findEmail" class="sr">Email address</label>
         <input id="findEmail" name="email" type="email" placeholder="name@example.ch" spellcheck="false" autocomplete="off" required>
