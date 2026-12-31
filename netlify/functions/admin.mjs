@@ -27,11 +27,11 @@ import * as gift from './lib/giftcard.mjs';
 import * as stock from './lib/stock.mjs';
 import {
   allAccounts, findAccount, endAllSessions, keyForEmail, keyForId,
-  normaliseEmail, looksLikeEmail, readCookie,
+  normaliseEmail, looksLikeEmail, readCookie, holdForClaim, claimOrders, claimsWaiting,
 } from './lib/auth.mjs';
 import { allow } from './lib/fnf.mjs';
 import { isPaid } from './lib/session.mjs';
-import { handleEvent, refundKey } from './stripe-webhook.mjs';
+import { handleEvent, refundKey, orderFrom } from './stripe-webhook.mjs';
 import { send, mailLayout, mailHeading, mailText, mailLink, esc, PALETTE, siteUrl, fromAddress } from './lib/mailer.mjs';
 import Stripe from 'stripe';
 
@@ -569,6 +569,56 @@ async function act(action, body) {
       console.error(`[order:replay-failed] ${id}: ${e && e.message}`);
       return json(502, { error: 'Stripe would not answer for that order.' });
     }
+  }
+
+  /**
+   * Catches the store up with Stripe.
+   *
+   * Everything bought as a guest before the shop started holding orders
+   * against an address exists only at Stripe — nothing here knows about it,
+   * so nobody can claim it by confirming their address. This walks the paid
+   * sessions and writes the ones that belong to no account into the same
+   * holding place a new guest order goes into now.
+   *
+   * Nothing becomes visible from this. A held order is handed over only
+   * when somebody follows a confirmation link sent to that address. Run it
+   * once; running it again is harmless, because holding the same session
+   * twice does nothing.
+   *
+   * An account that already exists and is already confirmed gets its orders
+   * straight away, which is the whole point of running it at all.
+   */
+  if (action === 'claims-backfill') {
+    const limit = Math.min(100, Math.max(1, Number(body.limit) || 100));
+    const list = await stripe().checkout.sessions.list({ limit, expand: ['data.line_items'] });
+    let held = 0, skipped = 0, claimed = 0;
+    const touched = new Set();
+
+    for (const session of list.data) {
+      if (!isPaid(session)) { skipped++; continue; }
+      if ((session.metadata || {}).account) { skipped++; continue; }   // already someone's
+      const order = orderFrom(session);
+      if (!order.email) { skipped++; continue; }
+      const wrote = await holdForClaim(order.email, {
+        session: order.session,
+        date: (order.date || new Date(session.created * 1000).toISOString()).slice(0, 10),
+        currency: order.currency,
+        total: order.total,
+        items: order.items.map((i) => ({ name: i.name, qty: i.qty, grind: i.grind })),
+        giftCards: [],
+      });
+      if (wrote) held++; else skipped++;
+      touched.add(order.email);
+    }
+
+    /* Anyone who has already proved their address should not have to do it
+       again for orders that only just became known. */
+    for (const email of touched) {
+      const a = await findAccount(email);
+      if (a && a.verified === true) claimed += await claimOrders(email, a.id);
+    }
+
+    return json(200, { scanned: list.data.length, held, skipped, claimed });
   }
 
   if (action === 'export') return json(200, await takeBackup());

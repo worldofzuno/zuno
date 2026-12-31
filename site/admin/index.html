@@ -100,6 +100,12 @@
       </form>
       <p class="msg" id="accMsg" role="status" hidden></p>
       <div id="accOut"></div>
+      <details class="fold">
+        <summary>Catch up with Stripe</summary>
+        <p class="hint">Orders bought as a guest before the shop started holding them against an address exist only at Stripe. This walks the recent paid ones and files them where a confirmed address can claim them. Nothing becomes visible from pressing it — an order is handed over only when somebody follows a confirmation link sent to that address. Safe to press twice; the second press holds nothing new.</p>
+        <button class="btn btn--quiet" type="button" id="backfill">Catch up</button>
+        <p class="msg" id="backfillMsg" role="status" hidden></p>
+      </details>
     </div>
 
     <h2>Stock</h2>

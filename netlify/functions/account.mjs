@@ -18,7 +18,7 @@ import {
   createAccount, findAccount, passwordMatches, burnTime, lockedOut,
   noteFailure, noteSuccess, startSession, sessionAccount, endSession,
   publicAccount, readCookie, setCookie, clearCookie, looksLikeEmail, normaliseEmail,
-  changePassword, deleteAccount, startReset, finishReset, sweepResets,
+  changePassword, deleteAccount, startVerification, finishVerification, sweepVerifications, claimsWaiting, startReset, finishReset, sweepResets,
 } from './lib/auth.mjs';
 import { allow } from './lib/fnf.mjs';
 import { send, mailLayout, mailHeading, mailText, mailLink, esc, siteUrl, fromAddress } from './lib/mailer.mjs';
@@ -63,12 +63,13 @@ export default async function handler(req) {
   try {
     if (action === 'me') return await whoAmI(token);
     if (action === 'logout') return await signOut(token);
-    if (action === 'register') return await signUp(body);
+    if (action === 'register') return await signUp(body, origin(req));
     if (action === 'login') return await signIn(body);
     if (action === 'password') return await changeOwnPassword(token, body);
     if (action === 'delete') return await deleteOwnAccount(token, body);
     if (action === 'forgot') return await askForReset(body, origin(req));
     if (action === 'reset') return await useReset(body);
+    if (action === 'verify') return await useVerification(body, token);
   } catch (e) {
     /* Never the message: it may name the store, the key, or the address. */
     console.error('account failed:', e && e.message);
@@ -88,7 +89,7 @@ async function signOut(token) {
   return json(200, { signedIn: false }, clearCookie());
 }
 
-async function signUp(body) {
+async function signUp(body, base) {
   const email = normaliseEmail(body.email);
   const made = await createAccount({ name: body.name, email, password: body.password });
 
@@ -137,6 +138,19 @@ async function signUp(body) {
   }
 
   const token = await startSession(made.account.id);
+
+  /* The welcome mail carries the proof link rather than a second mail
+     arriving beside it. Anything bought at this address before today is
+     waiting on that link: until the address is proved, handing those orders
+     over would mean anyone could sign up as anyone and read them. */
+  await sweepVerifications();
+  const proof = await startVerification(made.account.email);
+  const waiting = await claimsWaiting(made.account.email);
+  const link = proof ? `${base}/?verify=${encodeURIComponent(proof.token)}#account` : null;
+  const earlier = waiting === 0 ? null
+    : waiting === 1 ? 'One earlier order was placed with this address. Confirm it and that order moves into your account.'
+    : `${waiting} earlier orders were placed with this address. Confirm it and they move into your account.`;
+
   await send({
     to: made.account.email,
     subject: 'Welcome to ZUNO',
@@ -145,6 +159,8 @@ async function signUp(body) {
       '',
       'Your ZUNO account is ready. You can see your orders any time at',
       `${siteUrl()}/#account`,
+      ...(link ? ['', 'Confirm this address within the day:', '', link] : []),
+      ...(earlier ? ['', earlier] : []),
       '',
       `ZUNO — ${fromAddress()}`,
     ].join('\n'),
@@ -154,6 +170,14 @@ async function signUp(body) {
       blocks: [
         `        <p style="margin:0 0 6px;font-size:19px;color:#16150e;font-weight:600;">Welcome to ZUNO.</p>
         ${mailText(`Hello ${esc(made.account.name)}, your account is ready.`, { dim: true, top: false })}`,
+        link ? `        ${mailHeading('Confirm your address')}
+        ${mailText('One click, good for a day. It tells us the address is yours.', { top: false })}
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="background:#f8d99b;border-radius:999px;">
+            <a href="${esc(link)}" style="display:inline-block;padding:12px 26px;color:#16150e;font-size:14px;font-weight:600;text-decoration:none;">Confirm my address</a>
+          </td></tr></table>
+        ${mailText(esc(link), { dim: true })}` : null,
+        earlier ? `        ${mailText(esc(earlier))}` : null,
         `        ${mailText('Your orders are listed under ' + mailLink(`${siteUrl()}/#account`, 'your account') + ', your address fills itself in at checkout, and a gift card balance is one field away.', { top: false })}`,
       ],
     }),
@@ -265,6 +289,38 @@ async function signIn(body) {
     account: publicAccount(account),
     orders: account.orders || [],
   }, setCookie(token));
+}
+
+/* --------------------------------------------------- proving the address --- */
+
+/**
+ * Spends a confirmation link.
+ *
+ * Whatever was bought at this address before the account existed moves in
+ * here, and nowhere else: an unproved address must never be enough to read
+ * someone's orders. A spent or expired link says so plainly — there is
+ * nothing secret about a link that no longer works, and a vague answer only
+ * leaves the visitor wondering whether to try again.
+ */
+async function useVerification(body, sessionToken) {
+  const token = typeof body.token === 'string' ? body.token : '';
+  const done = await finishVerification(token);
+  if (!done.ok) {
+    return json(400, { error: 'That confirmation link has been used already, or it has expired. Ask for a new one by signing in.' });
+  }
+
+  /* Whoever followed the link may not be signed in — a different browser,
+     a phone, a week later. The account is returned when they are, so the
+     page can fill itself in; otherwise the good news goes out on its own
+     and they sign in as usual. */
+  const account = sessionToken ? await sessionAccount(sessionToken) : null;
+  const mine = account && account.id === done.accountId;
+  return json(200, {
+    verified: true,
+    claimed: done.claimed,
+    signedIn: Boolean(mine),
+    ...(mine ? { account: publicAccount(account), orders: account.orders || [] } : {}),
+  });
 }
 
 /* ------------------------------------------------- forgotten password --- */

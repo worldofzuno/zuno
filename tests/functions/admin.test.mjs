@@ -11,6 +11,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 
 const TOKEN = 'a-long-enough-admin-key-0123456789';
 process.env.ADMIN_TOKEN = TOKEN;
@@ -106,13 +107,40 @@ test('a key short enough to guess is refused rather than used', async () => {
 
 test('every action needs the cookie', async () => {
   useMemoryStore();
-  const actions = ['summary', 'gift-find', 'gift-list', 'gift-issue', 'gift-void',
-    'account-find', 'account-list', 'account-delete', 'account-signout', 'export'];
+  /* Read out of the source rather than listed here. The hand-written list
+     this replaces had fallen four actions behind — orders-list, order-ship,
+     order-replay and stock-set were never in it — so the one test standing
+     between the back office and the open internet was quietly checking a
+     subset. A list that cannot drift is the only kind worth having here. */
+  const src = await readFile(new URL('../../netlify/functions/admin.mjs', import.meta.url), 'utf8');
+  const found = [...src.matchAll(/action === '([a-z-]+)'/g)].map((m) => m[1]);
+  assert.ok(found.length >= 17, `found only ${found.length} actions, which cannot be right`);
+
+  /* The three that answer before the gate, and why each is allowed to.
+     Anything added to this list later is a decision someone has to write
+     down here; anything not in it is gated by default. */
+  const open = {
+    login: 'is the gate — it is how the cookie is got in the first place',
+    logout: 'must work when there is nothing to log out of, or a stale cookie traps you',
+    me: 'answers only whether the caller is signed in, which they already know',
+  };
+  const actions = found.filter((a) => !(a in open));
   for (const action of actions) {
     resetLimiter();
     const r = await call({ action, code: 'ZG-2345-6789-ABCD', email: 'a@b.ch', amount: 100 });
     assert.equal(r.status, 401, action);
   }
+
+  /* The exemptions behave as their reasons claim. */
+  resetLimiter();
+  assert.equal((await call({ action: 'login', token: 'not the key' })).status, 401,
+    'login without the key is still refused');
+  resetLimiter();
+  assert.equal((await call({ action: 'logout' })).status, 200, 'logging out of nothing succeeds');
+  resetLimiter();
+  const who = await call({ action: 'me' });
+  assert.equal(who.status, 200);
+  assert.equal(who.body.admin, false, 'and me says no rather than leaking anything');
 });
 
 test('a made-up cookie is not a session', async () => {

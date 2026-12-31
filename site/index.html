@@ -3142,16 +3142,44 @@ html:not(.js) .page:target { display: block; }
   (function linkFromMail() {
     var q;
     try { q = new URLSearchParams(window.location.search); } catch (e) { return; }
-    var t = q.get('reset');
-    if (!t) return;
-    resetToken = t;
-    authMode = 'reset';
-    /* Out of the address bar before anything else happens. */
-    try {
-      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
-    } catch (e) { /* not fatal */ }
-    if (!window.location.hash) window.location.hash = 'account';
-    paintAuthMode();
+    var reset = q.get('reset');
+    var verify = q.get('verify');
+    if (!reset && !verify) return;
+
+    /* Out of the address bar before anything else happens: a token that
+       stays there goes into history, into a screenshot, into the next
+       person who borrows the laptop. */
+    function scrub() {
+      try {
+        window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      } catch (e) { /* not fatal */ }
+      if (!window.location.hash) window.location.hash = 'account';
+    }
+
+    if (reset) {
+      resetToken = reset;
+      authMode = 'reset';
+      scrub();
+      paintAuthMode();
+      return;
+    }
+
+    /* Confirming an address. Nothing is asked of the visitor — the link in
+       their mail is the whole proof — so this spends it and says what it
+       did, including how many earlier orders have just become theirs. */
+    scrub();
+    account({ action: 'verify', token: verify }).then(function (r) {
+      if (r.status !== 200) { say(loginMsg, (r.body && r.body.error) || 'That link did not work.'); return; }
+      var moved = r.body.claimed || 0;
+      say(loginMsg, moved === 0
+        ? 'Address confirmed.'
+        : moved === 1
+          ? 'Address confirmed. One earlier order is now in your account.'
+          : 'Address confirmed. ' + moved + ' earlier orders are now in your account.');
+      if (r.body.signedIn) adopt(r.body);
+    })['catch'](function () {
+      say(loginMsg, 'That link could not be checked. Please try again.');
+    });
   })();
 
   document.getElementById('logoutBtn').addEventListener('click', function () {

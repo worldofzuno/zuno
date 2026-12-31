@@ -485,3 +485,140 @@ export async function recordOrder(accountId, order) {
   });
   return added;
 }
+
+/* ------------------------------------------- proving you own the address --- */
+
+/*
+ * Why this exists, and why it did not before.
+ *
+ * An order is filed under an account only when the checkout carried an
+ * account id, which it does only for someone signed in. Everything bought
+ * as a guest therefore belonged to nobody, for ever — creating an account
+ * afterwards claimed nothing, and the confirmation's "view orders" link led
+ * to an empty page. Matching orders to accounts by address alone was never
+ * an option: anyone could sign up with a stranger's address and read their
+ * orders.
+ *
+ * What was missing was a way to prove the address belongs to whoever typed
+ * it. The note at the top of this file says verification needs mail and
+ * none was configured. Mail has been configured for weeks, and the password
+ * reset below already mints a token, mails a link, expires it and spends it
+ * once. This is that machinery pointed at a different question.
+ *
+ * A day rather than the reset's hour: a password reset is something you are
+ * waiting for, and a signup confirmation is something you get to when you
+ * get to it.
+ */
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const verifyKey = (token) => 'verify/' + createHash('sha256').update(token).digest('hex');
+
+/* Claims are keyed by a hash of the address, not by the address. A listing
+   of this prefix is then a count of unclaimed orders rather than a list of
+   everyone who has ever bought something without signing in. */
+const emailDigest = (email) => createHash('sha256').update(normaliseEmail(email)).digest('hex');
+const claimPrefix = (email) => `claim/${emailDigest(email)}/`;
+const claimKey = (email, session) => `${claimPrefix(email)}${session}`;
+
+/** A link to prove an address. Null when the account has gone. */
+export async function startVerification(email, now = Date.now()) {
+  const account = await findAccount(email);
+  if (!account) return null;
+
+  const token = randomBytes(32).toString('base64url');
+  const s = await store();
+  await s.create(verifyKey(token), {
+    accountId: account.id,
+    email: account.email,
+    createdAt: new Date(now).toISOString(),
+    expiresAt: now + VERIFY_TTL_MS,
+  });
+  return { token, account };
+}
+
+/** What a token stands for, or null. Expired ones are cleared on sight. */
+export async function verifyTarget(token, now = Date.now()) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 200) return null;
+  const s = await store();
+  const key = verifyKey(token);
+  const { value } = await s.read(key);
+  if (!value) return null;
+  if (!value.expiresAt || value.expiresAt < now) {
+    await s.remove(key);
+    return null;
+  }
+  return value;
+}
+
+/**
+ * Holds a guest order against the address that bought it.
+ *
+ * Called from the webhook when an order has no account to go to. Nothing is
+ * shown to anybody from here — the record only becomes visible once someone
+ * proves they own the address.
+ */
+export async function holdForClaim(email, order) {
+  if (!looksLikeEmail(normaliseEmail(email)) || !order || !order.session) return false;
+  const s = await store();
+  return await s.create(claimKey(email, order.session), {
+    email: normaliseEmail(email),
+    heldAt: new Date().toISOString(),
+    order,
+  });
+}
+
+/** How many orders are waiting for this address to be proved. */
+export async function claimsWaiting(email) {
+  if (!looksLikeEmail(normaliseEmail(email))) return 0;
+  const s = await store();
+  return (await s.list(claimPrefix(email))).length;
+}
+
+/**
+ * Moves everything held against an address into an account.
+ *
+ * Only ever called behind a proved address. Each record is removed after it
+ * lands, so a second run claims nothing and a half-finished run can be
+ * repeated: recordOrder already refuses a session it has seen.
+ */
+export async function claimOrders(email, accountId) {
+  if (!accountId || !looksLikeEmail(normaliseEmail(email))) return 0;
+  const s = await store();
+  let moved = 0;
+  for (const key of await s.list(claimPrefix(email))) {
+    const { value } = await s.read(key);
+    if (!value || !value.order) { await s.remove(key); continue; }
+    if (await recordOrder(accountId, value.order)) moved++;
+    await s.remove(key);
+  }
+  return moved;
+}
+
+/**
+ * Spends a token, marks the address proved, and hands over what was waiting.
+ *
+ * The token goes BEFORE anything else, for the reason finishReset gives: a
+ * spent link surviving a crash is a way in, and a link that has to be asked
+ * for again is an annoyance.
+ */
+export async function finishVerification(token, now = Date.now()) {
+  const target = await verifyTarget(token, now);
+  if (!target) return { ok: false, reason: 'unknown' };
+
+  const s = await store();
+  await s.remove(verifyKey(token));
+
+  await mutate(keyForEmail(target.email), (a) => (a ? { ...a, verified: true } : null));
+  const claimed = await claimOrders(target.email, target.accountId);
+  return { ok: true, email: target.email, accountId: target.accountId, claimed };
+}
+
+/** Housekeeping, paid for by whoever asks for the next link. */
+export async function sweepVerifications(now = Date.now()) {
+  const s = await store();
+  let gone = 0;
+  for (const key of await s.list('verify/')) {
+    const { value } = await s.read(key);
+    if (!value || !value.expiresAt || value.expiresAt < now) { await s.remove(key); gone++; }
+  }
+  return gone;
+}
