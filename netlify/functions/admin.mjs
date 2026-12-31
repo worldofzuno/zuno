@@ -599,6 +599,19 @@ async function act(action, body) {
       if ((session.metadata || {}).account) { skipped++; continue; }   // already someone's
       const order = orderFrom(session);
       if (!order.email) { skipped++; continue; }
+
+      /* Already in somebody's account, so there is nothing to claim.
+         Without this a run after a confirmation holds the same orders
+         again: confirming removes each claim as it hands the order over,
+         which leaves the session looking unknown the next time round. No
+         harm reaches the account, because recordOrder refuses a session it
+         has seen — but it leaves claims lying about and a count that says
+         orders are waiting when none are. */
+      const owner = await findAccount(order.email);
+      if (owner && (owner.orders || []).some((o) => o.session === order.session)) {
+        skipped++; continue;
+      }
+
       const wrote = await holdForClaim(order.email, {
         session: order.session,
         date: (order.date || new Date(session.created * 1000).toISOString()).slice(0, 10),
