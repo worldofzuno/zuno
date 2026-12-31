@@ -566,6 +566,23 @@ export async function holdForClaim(email, order) {
   });
 }
 
+/**
+ * Drops a hold, for an order that turns out to need none.
+ *
+ * A claim is a note saying "this order has nowhere to go yet". Once it has
+ * somewhere — because the address was proved and the order landed — the
+ * note is wrong, and a note that is wrong is worse than no note: it makes
+ * the next count say orders are waiting when none are.
+ */
+export async function releaseClaim(email, session) {
+  if (!looksLikeEmail(normaliseEmail(email)) || !session) return false;
+  const s = await store();
+  const key = claimKey(email, session);
+  if (!(await s.read(key)).value) return false;
+  await s.remove(key);
+  return true;
+}
+
 /** How many orders are waiting for this address to be proved. */
 export async function claimsWaiting(email) {
   if (!looksLikeEmail(normaliseEmail(email))) return 0;

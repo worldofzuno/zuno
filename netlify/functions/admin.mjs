@@ -27,7 +27,7 @@ import * as gift from './lib/giftcard.mjs';
 import * as stock from './lib/stock.mjs';
 import {
   allAccounts, findAccount, endAllSessions, keyForEmail, keyForId,
-  normaliseEmail, looksLikeEmail, readCookie, holdForClaim, claimOrders, claimsWaiting,
+  normaliseEmail, looksLikeEmail, readCookie, holdForClaim, claimOrders, claimsWaiting, releaseClaim,
 } from './lib/auth.mjs';
 import { allow } from './lib/fnf.mjs';
 import { isPaid } from './lib/session.mjs';
@@ -591,7 +591,7 @@ async function act(action, body) {
   if (action === 'claims-backfill') {
     const limit = Math.min(100, Math.max(1, Number(body.limit) || 100));
     const list = await stripe().checkout.sessions.list({ limit, expand: ['data.line_items'] });
-    let held = 0, already = 0, skipped = 0, claimed = 0;
+    let held = 0, already = 0, skipped = 0, claimed = 0, released = 0;
     const touched = new Set();
 
     for (const session of list.data) {
@@ -609,6 +609,10 @@ async function act(action, body) {
          orders are waiting when none are. */
       const owner = await findAccount(order.email);
       if (owner && (owner.orders || []).some((o) => o.session === order.session)) {
+        /* And tidy up after an earlier run that held it before it had
+           anywhere to go. Leaving the note behind is what made the count
+           say orders were waiting when they were already delivered. */
+        if (await releaseClaim(order.email, order.session)) released++;
         skipped++; continue;
       }
 
@@ -641,7 +645,7 @@ async function act(action, body) {
     let waiting = 0;
     for (const email of touched) waiting += await claimsWaiting(email);
 
-    return json(200, { scanned: list.data.length, held, already, skipped, waiting, claimed });
+    return json(200, { scanned: list.data.length, held, already, skipped, waiting, claimed, released });
   }
 
   if (action === 'export') return json(200, await takeBackup());
