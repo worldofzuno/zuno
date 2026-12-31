@@ -400,6 +400,23 @@ $('loadAccounts').addEventListener('click', function () {
   });
 });
 
+$('backfill').addEventListener('click', function () {
+  var msg = $('backfillMsg');
+  msg.hidden = true;
+  busy($('backfill'), 'Walking\u2026', function () {
+    return call({ action: 'claims-backfill' }).then(function (r) {
+      if (r.status !== 200) {
+        msg.textContent = r.body.error || 'That did not work.';
+        msg.className = 'msg is-bad'; msg.hidden = false; return;
+      }
+      var b = r.body;
+      msg.textContent = b.scanned + ' checked, ' + b.held + ' now waiting to be claimed'
+        + (b.claimed ? ', ' + b.claimed + ' handed to confirmed accounts straight away' : '') + '.';
+      msg.className = 'msg'; msg.hidden = false;
+    });
+  });
+});
+
 $('findAcc').addEventListener('submit', function (e) {
   e.preventDefault();
   var email = $('findEmail').value.trim();

@@ -19,7 +19,7 @@ import Stripe from 'stripe';
 import * as gift from './lib/giftcard.mjs';
 import { store, mutate } from './lib/store.mjs';
 import { send, alarm, shopInbox, mailLayout, mailHeading, mailText, mailLink, esc, PALETTE, siteUrl, fromAddress } from './lib/mailer.mjs';
-import { recordOrder } from './lib/auth.mjs';
+import { recordOrder, holdForClaim } from './lib/auth.mjs';
 import * as stock from './lib/stock.mjs';
 import { isPaid } from './lib/session.mjs';
 
@@ -368,16 +368,35 @@ async function releaseStock(session) {
  */
 async function fileUnderAccount(session, order) {
   const id = (session.metadata || {}).account;
-  if (!id) return false;
+  const record = {
+    session: order.session,
+    date: new Date().toISOString().slice(0, 10),
+    currency: order.currency,
+    total: order.total,
+    items: order.items.map((i) => ({ name: i.name, qty: i.qty, grind: i.grind })),
+    giftCards: (order.giftCards || []).map((c) => c.code),
+  };
+
+  /* Nobody was signed in. The order used to stop here and belong to no one
+     for ever; it is held against the address instead, and handed over the
+     moment someone proves that address is theirs. Nothing is shown to
+     anybody before that. */
+  if (!id) {
+    if (!order.email) return false;
+    try {
+      const held = await holdForClaim(order.email, record);
+      console.log(`[order:${held ? 'held-for-claim' : 'already-held'}] ${order.session}`);
+      return false;
+    } catch (e) {
+      /* The order exists and the customer has their confirmation. Worth
+         saying, not worth a redelivery of everything else. */
+      console.error(`[order:hold-failed] ${order.session}: ${e && e.message}`);
+      return false;
+    }
+  }
+
   try {
-    const filed = await recordOrder(id, {
-      session: order.session,
-      date: new Date().toISOString().slice(0, 10),
-      currency: order.currency,
-      total: order.total,
-      items: order.items.map((i) => ({ name: i.name, qty: i.qty, grind: i.grind })),
-      giftCards: (order.giftCards || []).map((c) => c.code),
-    });
+    const filed = await recordOrder(id, record);
     console.log(`[order:${filed ? 'filed' : 'already-filed'}] ${order.session} under ${id}`);
     return filed;
   } catch (e) {

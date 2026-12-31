@@ -410,3 +410,129 @@ test('deleting an account that is not there', async () => {
   useMemoryStore();
   assert.deepEqual(await auth.deleteAccount('nobody@example.ch', PW), { ok: false, reason: 'unknown' });
 });
+
+/* ----------------------------------------- proving you own the address --- */
+
+/*
+ * The question these answer: can an account read orders it has not proved
+ * it is entitled to? Everything bought as a guest is held against the
+ * address that bought it, and an address is only ever proved by a link that
+ * went to it.
+ */
+
+const ORDER = (session) => ({
+  session, date: '2026-12-31', currency: 'CHF', total: '21.90',
+  items: [{ name: 'ZUNO Castano — 200 g', qty: 1, grind: 'Whole Beans' }], giftCards: [],
+});
+
+test('a guest order waits for the address and is not visible before', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+
+  const made = await auth.createAccount({ name: 'A Kundin', email: 'kundin@example.ch', password: PW });
+  assert.equal(made.ok, true);
+  assert.deepEqual(made.account.orders, [], 'signing up claims nothing by itself');
+  assert.equal(made.account.verified, false);
+
+  const still = await auth.findAccount('kundin@example.ch');
+  assert.equal((still.orders || []).length, 0, 'and it stays empty until the link is followed');
+  assert.equal(await auth.claimsWaiting('kundin@example.ch'), 1);
+});
+
+test('following the link proves the address and hands the orders over', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_2'));
+  await auth.createAccount({ name: 'A Kundin', email: 'kundin@example.ch', password: PW });
+
+  const started = await auth.startVerification('kundin@example.ch');
+  assert.ok(started && started.token);
+
+  const done = await auth.finishVerification(started.token);
+  assert.equal(done.ok, true);
+  assert.equal(done.claimed, 2);
+
+  const after = await auth.findAccount('kundin@example.ch');
+  assert.equal(after.verified, true);
+  assert.equal((after.orders || []).length, 2);
+  assert.equal(await auth.claimsWaiting('kundin@example.ch'), 0, 'and nothing is left to claim twice');
+});
+
+test('one address cannot claim another address\u2019s orders', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('eine@example.ch', ORDER('cs_hers'));
+  await auth.createAccount({ name: 'Zwei', email: 'zwei@example.ch', password: PW });
+
+  const started = await auth.startVerification('zwei@example.ch');
+  const done = await auth.finishVerification(started.token);
+  assert.equal(done.claimed, 0, 'proving one address says nothing about another');
+
+  const theirs = await auth.findAccount('zwei@example.ch');
+  assert.equal((theirs.orders || []).length, 0);
+  assert.equal(await auth.claimsWaiting('eine@example.ch'), 1, 'hers is untouched');
+});
+
+test('a link works once', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+  await auth.createAccount({ name: 'A Kundin', email: 'kundin@example.ch', password: PW });
+  const started = await auth.startVerification('kundin@example.ch');
+
+  assert.equal((await auth.finishVerification(started.token)).ok, true);
+  const again = await auth.finishVerification(started.token);
+  assert.equal(again.ok, false);
+  assert.equal(again.reason, 'unknown');
+});
+
+test('an expired link proves nothing and is cleared as it is found', async () => {
+  useMemoryStore();
+  await auth.createAccount({ name: 'A Kundin', email: 'kundin@example.ch', password: PW });
+  const started = await auth.startVerification('kundin@example.ch');
+
+  const tomorrow = Date.now() + 25 * 60 * 60 * 1000;
+  assert.equal(await auth.verifyTarget(started.token, tomorrow), null);
+  /* Cleared on sight, so it cannot come back if a clock moves. */
+  assert.equal(await auth.verifyTarget(started.token), null);
+
+  const a = await auth.findAccount('kundin@example.ch');
+  assert.equal(a.verified, false);
+});
+
+test('a token is unguessable and is never stored as itself', async () => {
+  useMemoryStore();
+  await auth.createAccount({ name: 'A Kundin', email: 'kundin@example.ch', password: PW });
+  const started = await auth.startVerification('kundin@example.ch');
+  assert.ok(started.token.length >= 40, `too short to be out of reach: ${started.token.length}`);
+
+  const s = await store();
+  const keys = await s.list('verify/');
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0].includes(started.token), false, 'the store holds a hash, not the link');
+});
+
+test('the claim index does not spell out who has bought anything', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+  const s = await store();
+  const keys = await s.list('claim/');
+  assert.equal(keys.length, 1);
+  /* A listing of this prefix is a count, not a customer list. */
+  assert.equal(keys[0].includes('kundin@example.ch'), false);
+  assert.equal(keys[0].includes('kundin'), false);
+});
+
+test('holding the same order twice does not duplicate it', async () => {
+  useMemoryStore();
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+  await auth.holdForClaim('kundin@example.ch', ORDER('cs_guest_1'));
+  assert.equal(await auth.claimsWaiting('kundin@example.ch'), 1);
+
+  await auth.createAccount({ name: 'A Kundin', email: 'kundin@example.ch', password: PW });
+  const started = await auth.startVerification('kundin@example.ch');
+  assert.equal((await auth.finishVerification(started.token)).claimed, 1);
+});
+
+test('an address with no account cannot be sent a link', async () => {
+  useMemoryStore();
+  assert.equal(await auth.startVerification('nobody@example.ch'), null);
+});
