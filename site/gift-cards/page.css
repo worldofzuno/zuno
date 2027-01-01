@@ -1,0 +1,136 @@
+/* Its own stylesheet, not a slice of the home page's.
+   The home page carries 54 KB of CSS inline and pins it in the CSP by hash.
+   Pulling that out into a shared file would have touched the policy, the
+   build script and every test, on a shop taking real money, to serve one
+   new page. This page asks for a fraction of it, so it brings its own and
+   leaves index.html alone. The cost is that a token changed in one place
+   has to be changed in the other; the tokens below are copied from the
+   home page and are the only ones this page uses. */
+
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/archivo-var.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Felix Titling';
+  src: url('/fonts/felix-titling.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --black: #000000;
+  --gold-rgb: 252, 208, 125;
+  --gold: rgb(var(--gold-rgb));
+  --on-gold: #16150e;
+  --ink: #eae4d6;
+  --ink-faint: rgba(234, 228, 214, 0.63);
+  --line: rgba(234, 228, 214, 0.12);
+  --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+  --rail: 1180px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--black);
+  color: var(--ink);
+  font-family: 'Archivo', system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.rail { max-width: var(--rail); margin: 0 auto; padding: 0 24px; }
+
+/* ---------------------------------------------------------------- head --- */
+
+.top { border-bottom: 1px solid var(--line); }
+.top__in {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 18px 24px; max-width: var(--rail); margin: 0 auto;
+}
+.top__mark { display: inline-flex; }
+.top__mark img { display: block; height: 22px; width: auto; }
+.top__back {
+  color: var(--ink-faint); text-decoration: none;
+  font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase;
+  transition: color var(--control, 200ms) var(--ease-premium);
+}
+.top__back:hover, .top__back:focus-visible { color: var(--ink); }
+
+/* ---------------------------------------------------------------- type --- */
+
+h1, h2 { font-family: 'Felix Titling', Georgia, serif; font-weight: 400; margin: 0; }
+
+.hero { padding: clamp(56px, 11vw, 124px) 0 clamp(40px, 7vw, 72px); }
+.hero h1 {
+  font-size: clamp(2.4rem, 6vw + 0.4rem, 4.4rem);
+  line-height: 1.04; letter-spacing: 0.035em; text-indent: 0.035em;
+  color: var(--gold); text-wrap: balance;
+}
+.hero p {
+  margin: 20px 0 0; max-width: 54ch;
+  font-size: clamp(1rem, 0.4vw + 0.95rem, 1.18rem); color: var(--ink-faint);
+}
+
+h2 {
+  font-size: clamp(1.5rem, 2vw + 1rem, 2.1rem);
+  line-height: 1.12; letter-spacing: 0.03em; text-indent: 0.03em;
+  margin-bottom: 14px;
+}
+section + section { margin-top: clamp(44px, 7vw, 86px); }
+section p { max-width: 62ch; }
+
+/* --------------------------------------------------------------- lists --- */
+
+.steps { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 22px; }
+@media (min-width: 720px) { .steps { grid-template-columns: repeat(3, 1fr); gap: 30px; } }
+.steps li { border-top: 1px solid var(--line); padding-top: 16px; }
+.steps b {
+  display: block; font-family: 'Archivo', sans-serif; font-weight: 600;
+  font-size: 0.72rem; letter-spacing: 0.17em; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 7px;
+}
+.steps span { color: var(--ink-faint); font-size: 0.95rem; }
+
+.facts { margin: 26px 0 0; display: grid; gap: 0; }
+.facts div {
+  display: flex; justify-content: space-between; gap: 20px;
+  padding: 13px 0; border-bottom: 1px solid var(--line);
+}
+.facts dt { color: var(--ink-faint); font-size: 0.93rem; }
+.facts dd { margin: 0; text-align: right; }
+
+/* ----------------------------------------------------------------- cta --- */
+
+.cta { margin-top: clamp(44px, 7vw, 86px); padding-bottom: clamp(56px, 9vw, 104px); }
+.btn {
+  display: inline-block; background: var(--gold); color: var(--on-gold);
+  font-weight: 600; font-size: 0.93rem; letter-spacing: 0.02em;
+  padding: 15px 34px; border-radius: 999px; text-decoration: none;
+  transition: transform var(--press, 140ms) var(--ease-premium),
+              background var(--control, 200ms) var(--ease-premium);
+}
+.btn:hover, .btn:focus-visible { background: #e6bd6c; }
+.btn:active { transform: scale(0.98); }
+.cta p { margin: 16px 0 0; color: var(--ink-faint); font-size: 0.88rem; }
+
+/* -------------------------------------------------------------- footer --- */
+
+.foot { border-top: 1px solid var(--line); padding: 26px 0; }
+.foot .rail { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: space-between; }
+.foot p, .foot a { margin: 0; font-size: 0.82rem; color: var(--ink-faint); }
+.foot a { text-decoration: none; }
+.foot a:hover, .foot a:focus-visible { color: var(--ink); }
+
+:where(a, .btn):focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
