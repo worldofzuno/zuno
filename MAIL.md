@@ -14,8 +14,11 @@ and Resend's log showed the result:
 ```
 info@worldofzuno.com   "New order DI7HGUH1 — CHF 76.80"      bounced
 info@worldofzuno.com   "ZUNO backup 2026-10-05 …"            bounced
-d.felice@hotmail.ch    "Your ZUNO order DI7HGUH1"            delivered
+<the buyer>            "Your ZUNO order DI7HGUH1"            delivered
 ```
+
+(The buyer's address stood here until it was noticed that this repository
+is public. What the lines show does not depend on whose address it was.)
 
 Customers were hearing from the shop; the shop was hearing nothing, the
 Monday backup included — the one copy of the gift card ledger that is
@@ -179,7 +182,7 @@ alignment passes on every mail Resend sends.
 
 Two follow-ups, neither urgent:
 
-- **Reports.** Add `; rua=mailto:worldofzuno@gmail.com` to the value and the
+- **Reports.** Add `; rua=mailto:<a mailbox you read>` to the value and the
   receiving providers will send a daily XML summary of who sent mail as
   `worldofzuno.com`. Useful once, to confirm nothing but Resend is sending —
   but it is a few machine-readable attachments a day in a personal inbox.

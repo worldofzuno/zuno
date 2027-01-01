@@ -19,7 +19,7 @@ const mod = await import('../../netlify/functions/mail-events.mjs');
 
 const env = (over = {}) => {
   process.env.MAIL_FROM = 'info@worldofzuno.com';
-  process.env.MAIL_TO = 'worldofzuno@gmail.com';
+  process.env.MAIL_TO = 'shop@example.com';
   Object.assign(process.env, over);
 };
 
@@ -54,7 +54,7 @@ test('a customer writing to info@ reaches the inbox the shop reads', async () =>
   assert.equal(out, 'forwarded');
   assert.equal(s.posted.length, 1);
   const m = s.posted[0];
-  assert.equal(m.to, 'worldofzuno@gmail.com');
+  assert.equal(m.to, 'shop@example.com');
   assert.equal(m.subject, '[info@] Frage zum Kaffee');
   assert.match(m.text, /kundin@example\.ch/, 'the body says who wrote');
   assert.match(m.text, /als Pulver erhältlich/, 'and carries what they wrote');
@@ -84,7 +84,7 @@ test('the shop writing to itself is not forwarded', async () => {
     await mod.forwardInbound(arrival({ from: 'info@worldofzuno.com' }), s.deps),
     'skipped-own');
   assert.equal(
-    await mod.forwardInbound(arrival({ from: 'WORLDOFZUNO <worldofzuno@gmail.com>' }), s.deps),
+    await mod.forwardInbound(arrival({ from: 'WORLDOFZUNO <shop@example.com>' }), s.deps),
     'skipped-own');
   assert.equal(s.posted.length, 0);
 });
